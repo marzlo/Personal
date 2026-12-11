@@ -182,7 +182,9 @@
   function boot() {
     panel = document.createElement('section'); panel.className = 'notes-sync-panel'; panel.setAttribute('aria-label', '跨裝置整理同步');
     panel.innerHTML = `<p data-notes-status aria-live="polite">儲存後自動發布</p><div class="notes-sync-actions"><a data-notes-login>登入以編輯</a><button type="button" data-notes-initialize hidden>以這台建立共用資料</button><details class="notes-sync-more"><summary>更多</summary><div><button type="button" data-notes-backup>匯出備份</button><button type="button" data-notes-logout>登出</button></div></details></div><div data-notes-conflict hidden><button type="button" data-notes-use-remote>載入共用版本</button><button type="button" data-notes-use-local>以這台版本更新共用資料</button></div>`;
-    document.querySelector('.sync-topbar').before(panel);
+    const home = document.querySelector('main#home');
+    if (home) home.append(panel);
+    else document.querySelector('.sync-topbar').before(panel);
     reminder = document.createElement('aside');
     reminder.className = 'notes-login-reminder';
     reminder.hidden = true;

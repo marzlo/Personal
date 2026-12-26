@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>情緒的能量｜拾頁・觀念拾光</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf7ef;color:#243f3c;font:17px/1.8 'Songti TC','Noto Serif CJK TC',serif}main{max-width:1220px;margin:auto;padding:0 5%;min-height:100svh;display:flex;flex-direction:column}header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:14px}header,footer{padding:22px 0;border-bottom:1px solid #cccbbf}footer{border-top:1px solid #cccbbf;border-bottom:none}a,button{color:inherit;text-decoration:none;cursor:pointer}button,textarea,select{font:inherit;background:transparent;border:1px solid #bcc5ba;border-radius:24px;padding:5px 15px}button:hover{background:#eee8d9}button:disabled{opacity:.3;cursor:default}small,header,footer{font:14px/1.7 system-ui;letter-spacing:.08em}article{flex:1;display:grid;grid-template-columns:44% 56%;align-items:center;padding:5% 0}h1{font-weight:500;font-size:clamp(32px,4vw,56px);line-height:1.5;letter-spacing:.04em;margin:24px 0}em{font:22px/1.8 'Kaiti TC',KaiTi,'DFKai-SB',serif;color:#a34432;display:inline-block;transform:rotate(-2deg);border-bottom:1px solid #c9856b}svg{width:100%;display:block}dialog{margin:0 0 0 auto;width:min(460px,100%);height:100dvh;max-height:none;max-width:none;border:none;background:#faf7ef;color:inherit;padding:30px}dialog::backdrop{background:#13312c55}dialog a{color:#994732;text-decoration:underline}textarea{width:100%;padding:12px;border-radius:8px;display:block;margin:15px 0}select,textarea{color:inherit}#history p{white-space:pre-wrap;overflow-wrap:anywhere;border-left:2px solid #b26142;padding-left:14px}#art{pointer-events:none}#open{color:#9a4331;border-color:#ce9d88}h2{font-weight:500}#status{color:#994732}
+@media(max-width:750px){article{grid-template-columns:1fr;align-content:center}#art{max-width:460px;margin:auto}header,footer{padding:16px 0;font-size:12px}nav{gap:6px}button{padding:6px 11px}h1{font-size:29px;margin:12px 0}em{font-size:18px}small{font-size:12px}}
+</style>
+<main>
+<header><a href="https://marzlo.github.io/Personal/">← 拾頁</a><span>觀念拾光　／　情緒的能量</span></header>
+<article><section aria-live="polite"><small id="label"></small><h1></h1><em></em></section><div id="art" aria-hidden="true"></div></article>
+<footer><button id="open">與過去對話 ↗</button><nav><button id="prev" aria-label="上一頁">←</button><span id="num"></span><button id="next" aria-label="下一頁">→</button></nav></footer>
+</main>
+<dialog><nav><strong>與過去對話</strong><button id="close">關閉</button></nav>
+<h2>那時讀到的話</h2><small>2024.07.13　李如心《唯識真義（上冊）》</small>
+<p>「……以為我的頭腦裡的想法、經驗、記憶、情緒就是我……」</p>
+<a href="https://pickle-trail-279.notion.site/3902665ad10d4774a7caed306ec35e64" target="_blank" rel="noopener">回看第 72 頁摘錄 ↗</a>
+<h2>今天再讀</h2><p id="prompt"></p><div id="history"></div>
+<form><select aria-label="與舊摘錄的關係"><option>呼應</option><option>延伸</option><option>反思</option><option>融合</option></select>
+<textarea required rows="3" aria-label="我的想法" placeholder="再讀這句話，我想到……"></textarea>
+<button>留下想法</button> <small>只存在這個瀏覽器</small><p id="status" role="status"></p></form></dialog>
+<script>
+const $=s=>document.querySelector(s),red='#bc553b',ink='#34605b'
+const circle=(x,y,r,c=red)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`
+const path=(d,c=ink,w=2)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`
+const word=(x,y,t)=>`<text x="${x}" y="${y}" fill="#244541" font-size="24" text-anchor="middle">${t}</text>`
+const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
+const lake=circle(395,126,59)+repeat(3,i=>`<path fill="${['#c4d1c3','#82a69a','#3a6965'][i]}" d="M12 ${185+i*25} Q125 ${55+i*48} 245 ${183+i*29} T490 ${166+i*33} L590 ${125+i*47} V287 H12Z"/>`)+repeat(19,i=>path(`M${12+i*10} ${288+i*7} q90 -4 178 0 t${398-i*19} 0`,'#9db8ae',2)+path(`M${360+i*1.6+6*Math.sin(i)} ${289+i*6} h${70-i*3}`,'#db9272',3))
+const pages=[
+['手寫拾記　／　感受','情緒的能量','這股力量來了，我怎麼用它？',lake,'當我說「我很害怕」，我把自己看成了什麼樣的人？'],
+['解讀　／　濾鏡','同一股情緒，<br>我怎麼看它？','先別急著分好壞。',circle(195,216,140,'#e4d4ba')+circle(405,216,140,'#82aaa599')+circle(300,216,20)+word(140,225,'負面')+word(460,225,'正面')+word(300,400,'原來的感受'),'先放下「我太膽小了」這句評語，我還感覺到什麼？'],
+['辨認　／　靈性逃避','我說放下了，<br>還感覺得到嗎？','有時候，我只是切斷了連結。',word(88,220,'恐懼')+path('M130 211 Q190 211 240 110 H286 M326 110 H438')+path('M130 211 Q190 211 240 315 C280 362 307 263 350 315 T438 315',red,3)+word(502,119,'麻痺')+word(502,324,'感受')+word(307,73,'切斷')+word(307,394,'保持連結'),'「我不等於恐懼」和「我不想再感到恐懼」，對我來說差在哪裡？'],
+['練習　／　回應','先讓自己<br>完整地感受','然後，再決定怎麼回應。',repeat(13,i=>path(`M10 ${210+i*6} C130 ${210+i*6} 145 ${-170+i*22} 275 ${196+i*6} S445 ${165+i*6} 586 ${218+i*6}`,i===6?red:'#8caaa0',i===6?4:1.5))+word(145,65,'感受')+word(350,383,'停一下')+word(516,166,'回應'),'上一次感到害怕時，我做了什麼？如果多停一會兒，我還能怎麼做？'],
+['留給未來的我','下一次平靜下來，<br>我想問自己……','我接納了它，還是感覺不到了？',repeat(7,i=>`<ellipse cx="300" cy="260" rx="${35+i*39}" ry="${9+i*12}" fill="none" stroke="#7d9e94" stroke-width="2" opacity="${1-i*.11}"/>`)+circle(300,159,17),'哪一次經驗，讓我開始分得清接納和麻痺？']]
+let i=0,start
+const dialog=$('dialog'),key=()=> 'shiye.reflection.emotion.v1.'+i
+function draw(n){
+ i=Math.max(0,Math.min(4,n))
+ const [a,b,c,d,e]=pages[i]
+ $('#label').textContent=a;$('h1').innerHTML=b;$('em').textContent=c
+ $('#art').innerHTML='<svg viewBox="0 0 600 440">'+d+'</svg>'
+ $('#num').textContent='0'+(i+1)+' / 05';$('#prev').disabled=!i;$('#next').disabled=i===4
+ $('#prompt').textContent=e
+}
+function read(){return JSON.parse(localStorage.getItem(key())||'[]')}
+function show(){
+ $('#history').replaceChildren()
+ try{for(const item of read()){
+ const p=document.createElement('p');p.textContent=item;$('#history').append(p)
+ }}catch{$('#status').textContent='無法讀取本機紀錄。'}
+}
+$('#open').onclick=()=>{show();dialog.showModal()}
+$('#close').onclick=()=>dialog.close()
+$('form').onsubmit=e=>{
+ e.preventDefault();const t=$('textarea');if(!t.value.trim())return
+ try{localStorage.setItem(key(),JSON.stringify([...read(),new Date().toLocaleDateString('zh-TW')+'　'+$('select').value+'\n'+t.value.trim()]));t.value='';show();$('#status').textContent='已儲存在本機。'}
+ catch{$('#status').textContent='無法儲存，請先複製文字。'}
+}
+const drafts={}
+dialog.onclose=()=>{drafts[i]=[$('textarea').value,$('select').value];$('#status').textContent=''}
+$('#open').addEventListener('click',()=>{[$('textarea').value,$('select').value]=drafts[i]||['','呼應']})
+$('#prev').onclick=()=>draw(i-1);$('#next').onclick=()=>draw(i+1)
+document.onkeydown=e=>{if(!dialog.open&&['ArrowLeft','ArrowRight'].includes(e.key))draw(i+(e.key==='ArrowLeft'?-1:1))}
+$('article').ontouchstart=e=>start=e.touches[0].clientX
+$('article').ontouchend=e=>{const dx=start-e.changedTouches[0].clientX;if(Math.abs(dx)>55)draw(i+Math.sign(dx))}
+draw(0)
+</script></html>

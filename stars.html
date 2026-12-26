@@ -54,12 +54,19 @@ mark{background:#f5d8a6}
 #saved button{font-size:13px;padding:5px 12px}
 #name{white-space:normal;overflow-wrap:anywhere;max-width:40vw}
 #legend{overflow-wrap:anywhere}#message{margin:0 4%;overflow-wrap:anywhere}
+
+#brief:not([hidden]){display:block;margin:8px 4%;padding:12px 18px;background:#edf1e9;border-radius:14px;overflow-wrap:anywhere}
+#brief p,#list p{margin:5px 0}
+blockquote{margin:9px 0 4px;border-left:2px solid #ba6e50;padding-left:12px}
+#brief button,#list button:not(.rank){display:block;margin-top:10px;background:#315b53;color:white}
+#list{overflow-wrap:anywhere}
 </style>
 <main>
 <header><a href="./index.html">← 拾頁</a><h1>思想星系</h1><nav><button id="pause">暫停</button><button id="reset">全景</button></nav></header>
 <div id="tools"><select aria-label="資料來源" id="filter"></select><small id="legend">正在讀取歷史資料…</small><a href="./emotion-stars.html">情緒小圖 ↗</a><button id="rank">主題排行</button></div>
 <form id="lookup"><input type="search" id="keyword" required maxlength="40" autocomplete="off" aria-label="搜尋歷史資料" placeholder="輸入關鍵字，例如：價值完成"><button type="submit">連結</button><button type="button" id="save" hidden>收藏</button></form>
 <div id="saved"></div><small id="message" role="status"></small>
+<section id="brief" aria-live="polite" hidden></section>
 <div id="sky"><svg aria-label="依歷史資料出現筆數排列的主題關聯圖" text-anchor="middle"></svg></div>
 <footer><strong id="name">歷史資料</strong><div id="note" aria-live="polite"></div><button id="source">查看資料</button></footer>
 </main>
@@ -170,6 +177,57 @@ function overview(extra){
  $('#legend').textContent='球越大，提及的筆數越多。每筆每個主題只計一次。'
  stopGraph=graph(data,pairs,extra?visible.findIndex(t=>t.name===extra):-1)
 }
+// Keep the summary grounded in matching records. Prefer sentences with both terms.
+function describe(topic,host,limit){
+ host.replaceChildren()
+ const add=(tag,text)=>{
+  const el=document.createElement(tag)
+  el.textContent=text;host.append(el);return el
+ }
+ const {hits,name,within}=topic
+ const corpus=new Set(hits)
+ const common=ranking.filter(t=>t.name!==name&&t.name!==within&&!t.words.includes(name)&&!t.words.includes(within))
+  .map(t=>({name:t.name,count:t.hits.filter(r=>corpus.has(r)).length}))
+  .filter(t=>t.count>=2).sort((a,b)=>b.count-a.count).slice(0,3)
+ const label=within?'「'+within+'」與「'+name+'」':'「'+name+'」'
+ const breakdown=types.map(t=>[t,hits.filter(r=>r.type===t).length]).filter(v=>v[1])
+  .map(([t,n])=>t+' '+n+' 筆').join('、')
+ add('small','關聯摘要　 · 　'+breakdown)
+ const related=common.length?'其中也常出現'+common.map(t=>t.name+'（'+t.count+' 筆）').join('、')+'。':''
+ add('p',hits.length+' 筆資料'+(within?'同時':'')+'提到'+label+'。'+related)
+ const extracts=[]
+ for(const r of hits){
+  const body=r.text.slice(r.title.length).trim()
+  const parts=body.split(/(?<=[。！？!?])/)
+  const candidates=within?parts.concat(parts.slice(1).map((s,i)=>parts[i]+s)):parts
+  for(const part of candidates){
+   const s=part.trim()
+   if(s.length<12||s.length>(within?145:110)||!(within?visible[0].re:topic.re).test(s)||/[#|〔〕]|待確認|^[-*•]|^\d+[.、]/.test(s))continue
+   const both=within&&topic.re.test(s)
+   if(within&&!both&&s.length>95)continue
+   const score=(both?100:0)+(s.endsWith('。')?8:0)+(r.type==='手寫'?-6:0)-Math.abs(48-s.length)/12
+   extracts.push({s,r,score})
+  }
+ }
+ const used=new Set(),sentences=new Set()
+ for(const {s,r} of extracts.sort((a,b)=>b.score-a.score)){
+  if(used.has(r)||sentences.has(s))continue
+  if(within&&!topic.re.test(s)&&used.size)break
+  add('blockquote',s)
+  add('small','摘自 '+r.title.slice(0,42)+(r.title.length>42?'…':'')+(r.type==='手寫'?' · '+r.status:''))
+  used.add(r);sentences.add(s)
+  if(used.size===limit)break
+ }
+ if(!used.size)add('small','沒有合適的完整摘句，請展開原文核對。')
+ const btn=add('button','查看原文（'+hits.length+'） →')
+ btn.onclick=()=>openList(topic)
+}
+function openSummary(topic){
+ $('#heading').textContent='過去的連結'
+ describe(topic,$('#list'),2)
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
+}
 function openList(topic){
  const list=$('#list')
  list.replaceChildren()
@@ -185,6 +243,8 @@ function openList(topic){
    b.className='rank';b.onclick=()=>{modal.close();overview(t.name)}
   })
  }else{
+  const back=append('button','← 返回摘要')
+  back.onclick=()=>openSummary(topic)
   if(topic.within)append('p','只列出同時含有「'+topic.within+'」的資料。')
   append('p','比對用詞　'+topic.words.join('、'))
   append('small',types.map(t=>t+' '+topic.hits.filter(r=>r.type===t).length).join('　'))
@@ -198,7 +258,8 @@ function openList(topic){
    append('mark',m[0],a);a.append(r.text.slice(end,end+56)+(r.text.length>end+56?'…':''))
   }
  }
- modal.showModal();modal.scrollTop=0
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
 }
 $('#rank').onclick=()=>openList()
 filter.onchange=()=>overview()
@@ -248,18 +309,22 @@ const nodes=data.map(([name,x,y,c,idea],i)=>{
 })
 const adjacent=(a,b)=>pairs.some(([i,j])=>i===a&&j===b||j===a&&i===b)
 function select(i){
- if(searching&&i>0){openList(visible[i]);return}
+ if(searching&&i>0){openSummary(visible[i]);return}
  if(searching&&i<0)i=0
  active=i
  const n=nodes[i],note=$('#note'),source=$('#source')
  const topic=visible[i]
+ const brief=$('#brief')
+ brief.hidden=!searching
+ if(searching)describe(topic,brief,1)
+ else brief.replaceChildren()
  $('#name').textContent=n?topic.name+' · '+topic.hits.length+' 筆':'最常出現'
  note.replaceChildren()
- source.textContent=n?'查看原文':'統計方式'
- source.onclick=()=>openList(topic)
+ source.textContent=n?'關聯摘要':'統計方式'
+ source.onclick=()=>n?openSummary(topic):openList()
  if(n){
-  note.textContent=searching?'點外圈看共同原文，點「查看原文」看全部命中。':'占這組資料的 '+(topic.hits.length/total*100).toFixed(1)+'%。與下列主題共同出現的筆數'
- }else note.textContent='點選主題查看原文，或拖動球體調整位置。'
+  note.textContent=searching?'點外圈看兩個主題的關聯摘要。':'占這組資料的 '+(topic.hits.length/total*100).toFixed(1)+'%。與下列主題共同出現的筆數'
+ }else note.textContent='點選主題查看摘要，或拖動球體調整位置。'
  const row=document.createElement('div');note.append(row)
  const related=n?links[i].filter(v=>adjacent(i,v.j)).slice(0,searching?6:4):[0,1,2].map(j=>({j,common:visible[j].hits.length}))
  related.forEach(({j,common})=>{
@@ -267,6 +332,7 @@ function select(i){
   btn.textContent=visible[j].name+' '+common;btn.onclick=()=>select(j);row.append(btn)
  })
  layout()
+ if(n&&!searching)openSummary(topic)
 }
 function layout(){
  const w=svg.clientWidth,h=svg.clientHeight,portrait=w<h

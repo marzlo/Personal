@@ -60,11 +60,33 @@ mark{background:#f5d8a6}
 blockquote{margin:9px 0 4px;border-left:2px solid #ba6e50;padding-left:12px}
 #brief button,#list button:not(.rank){display:block;margin-top:10px;background:#315b53;color:white}
 #list{overflow-wrap:anywhere}
+body{background:#050c1a;color:#e0f6ff;color-scheme:dark}
+header,footer{border-color:#204058}
+h1{color:#bdedff;text-shadow:0 0 20px #45b4ff}
+small{color:#9cbcd2}
+button,select,#lookup input,dialog button.rank{color:#ccecff;background:#0e2037;border-color:#34516a}
+button:hover,button:focus-visible,dialog a:hover{background:#193857}
+#lookup button[type=submit],#brief button,#list button:not(.rank){background:#9cedeb;color:#082236}
+#lookup{flex-wrap:wrap}
+#lookup input{flex-basis:135px}
+#lookup button{padding:9px 12px}
+#pin,#source,#saved .pinned{border-color:#b59254;color:#ffdc91}
+dialog,dialog nav,#brief:not([hidden]){background:#0d1c32;color:#e2f2fc}
+dialog a{border-color:#2b425e}
+blockquote{border-color:#73deda}
+mark{color:#071226}
+#sky{isolation:isolate;background:radial-gradient(ellipse at 33% 54%,#10405882,transparent 55%),radial-gradient(ellipse at 71% 38%,#35265a77,transparent 52%),#050c1a}
+#sky:after{content:"";position:absolute;inset:0;background:linear-gradient(#050c1a,transparent 9%,transparent 91%,#050c1a);pointer-events:none}
+svg{touch-action:none;cursor:grab;left:4%;width:92%}
+svg:active{cursor:grabbing}
+svg text{fill:#f3fdff;paint-order:stroke;stroke:#06152d99;stroke-width:2;stroke-linejoin:round}
+g:focus-visible .ring{stroke:white}
+@media(max-width:680px){#lookup button{padding:8px}#lookup input{flex-basis:100px;padding:8px}#sky{min-height:500px}}
 </style>
 <main>
 <header><a href="./index.html">← 拾頁</a><h1>思想星系</h1><nav><button id="pause">暫停</button><button id="reset">全景</button></nav></header>
 <div id="tools"><select aria-label="資料來源" id="filter"></select><small id="legend">正在讀取歷史資料…</small><a href="./emotion-stars.html">情緒小圖 ↗</a><button id="rank">主題排行</button></div>
-<form id="lookup"><input type="search" id="keyword" required maxlength="40" autocomplete="off" aria-label="搜尋歷史資料" placeholder="輸入關鍵字，例如：價值完成"><button type="submit">連結</button><button type="button" id="save" hidden>收藏</button></form>
+<form id="lookup"><input type="search" id="keyword" required maxlength="40" autocomplete="off" aria-label="搜尋歷史資料" placeholder="輸入關鍵字，例如：價值完成"><button type="submit">連結</button><button type="button" id="pin" hidden>加入全景</button><button type="button" id="save" hidden>收藏</button></form>
 <div id="saved"></div><small id="message" role="status"></small>
 <section id="brief" aria-live="polite" hidden></section>
 <div id="sky"><svg aria-label="依歷史資料出現筆數排列的主題關聯圖" text-anchor="middle"></svg></div>
@@ -80,7 +102,7 @@ blockquote{margin:9px 0 4px;border-left:2px solid #ba6e50;padding-left:12px}
 <script src="./star-history.js"></script>
 <script>
 const $=q=>document.querySelector(q), svg=$('svg')
-const colors=[['#ecfff5','#8ac5af','#418c7b'],['#fff4dd','#f0ac87','#c56b50'],['#f1f8ff','#a4bddb','#557aa4']]
+const colors=[['#edffff','#54f9e0','#086573'],['#fff0ff','#cc91ff','#5f359f'],['#f2fbff','#68baff','#174f9f'],['#fffce8','#ffda85','#945328']]
 let sync,legacy
 try{
  sync=new HandwrittenSync()
@@ -107,11 +129,32 @@ try{
  const items=JSON.parse(localStorage.getItem(key)||'[]')
  if(Array.isArray(items))saved=items.filter(t=>typeof t==='string'&&t.trim()&&t.length<=40)
 }catch{}
+const pin=$('#pin'),pinKey='shiye.stars.panorama.v1'
+let pinned=[]
+try{
+ const a=JSON.parse(localStorage.getItem(pinKey)||'[]')
+ if(Array.isArray(a))pinned=[...new Set(a.filter(t=>typeof t==='string'&&t.trim()&&t.length<=40))]
+}catch{}
+function literal(word){return new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i')}
+function pinWord(word){
+ const remove=pinned.includes(word)
+ const next=remove?pinned.filter(t=>t!==word):[word,...pinned]
+ try{localStorage.setItem(pinKey,JSON.stringify(next))}
+ catch{message.textContent='此瀏覽器無法儲存全景。';return}
+ pinned=next
+ if(!remove)filter.value=''
+ search('')
+ message.textContent='「'+word+'」'+(remove?'已從全景移除，原始資料仍保留。':'已加入全景，金色光環代表你加入的詞。僅存於此瀏覽器。')
+}
+pin.onclick=()=>pinWord(query)
 function chips(){
+ pin.hidden=!query
+ pin.textContent=pinned.includes(query)?'移出全景':'加入全景'
  $('#saved').replaceChildren()
- for(const word of saved){
+ for(const word of new Set([...pinned,...saved])){
   const b=document.createElement('button')
-  b.textContent=word;b.onclick=()=>search(word);$('#saved').append(b)
+  if(pinned.includes(word))b.className="pinned"
+  b.textContent=(pinned.includes(word)?"✧ ":"")+word;b.onclick=()=>search(word);$('#saved').append(b)
  }
  save.hidden=!query
  save.textContent=saved.includes(query)?'取消收藏':'收藏'
@@ -120,7 +163,7 @@ save.onclick=()=>{
  const next=saved.includes(query)?saved.filter(w=>w!==query):[query,...saved]
  try{
   localStorage.setItem(key,JSON.stringify(next));saved=next;chips()
-  if(!message.textContent.includes('找不到'))message.textContent=saved.includes(query)?'已收藏在此瀏覽器。':'已取消收藏。'
+  if(message.textContent.includes('找不到'))pin.hidden=!pinned.includes(query);else message.textContent=saved.includes(query)?'已收藏在此瀏覽器。':'已取消收藏。'
  }catch{message.textContent='無法寫入此瀏覽器，仍可搜尋。'}
 }
 function search(word){
@@ -128,7 +171,7 @@ function search(word){
  field.value=query;field.blur();overview()
 }
 $('#lookup').onsubmit=e=>{e.preventDefault();search(field.value)}
-field.oninput=()=>{save.hidden=field.value.trim()!==query||!query;if(!field.value&&query){query='';overview()}}
+field.oninput=()=>{pin.hidden=field.value.trim()!==query||!query;save.hidden=field.value.trim()!==query||!query;if(!field.value&&query){query='';overview()}}
 function overview(extra){
  if(extra){query='';field.value=''}
  message.textContent=''
@@ -139,12 +182,20 @@ function overview(extra){
  total=historyData.records.filter(matches).length
  ranking=historyData.topics.map(t=>({...t,hits:t.hits.filter(matches)}))
   .filter(t=>t.hits.length).sort((a,b)=>b.hits.length-a.hits.length)
+ for(const name of pinned){
+  if(ranking.some(t=>t.name===name))continue
+  const re=literal(name),hits=historyData.records.filter(r=>matches(r)&&re.test(r.text))
+  if(hits.length)ranking.push({name,hits,re,c:3,words:[name],custom:true})
+ }
+ ranking.sort((a,b)=>b.hits.length-a.hits.length)
  visible=ranking.slice(0,slots.length)
- if(extra&&!visible.some(t=>t.name===extra))visible[visible.length-1]=ranking.find(t=>t.name===extra)
+ for(const t of ranking)if(pinned.includes(t.name)&&!visible.includes(t))visible.push(t)
+ if(extra&&!visible.some(t=>t.name===extra))visible.push(ranking.find(t=>t.name===extra))
  if(query){
-  const re=new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i')
+  const re=literal(query)
   const hits=historyData.records.filter(r=>matches(r)&&re.test(r.text))
   if(!hits.length){
+   pin.hidden=!pinned.includes(query)
    message.textContent='「'+query+'」在此範圍找不到完全相符的字詞。可試較短的詞、繁體字或切換來源。下方顯示原本的全景。'
    if(!saved.includes(query))save.hidden=true
   }else{
@@ -158,11 +209,11 @@ function overview(extra){
    links=visible.map((t,i)=>i?[{j:0,common:t.hits.length}]:
     visible.slice(1).map((v,k)=>({j:k+1,common:v.hits.length})))
    $('#legend').textContent='精確比對「'+query+'」共 '+hits.length+' 筆。'+(neighbors.length?'外圈顯示共同出現最多的主題與筆數。':'沒有其他已知主題共同出現。')
-   stopGraph=graph(visible.map((t,i)=>[t.name,...slots[i],t.c]),pairs,0,true)
+   stopGraph=graph(visible.map((t,i)=>[t.name,...slots[i%slots.length],t.c]),pairs,0,true)
    return
   }
  }
- const data=visible.map((t,i)=>[t.name,...slots[i],t.c])
+ const data=visible.map((t,i)=>[t.name,...slots[i%slots.length],t.c])
  links=visible.map((t,i)=>{
   const set=new Set(t.hits)
   return visible.map((v,j)=>{
@@ -174,7 +225,7 @@ function overview(extra){
  links.forEach((row,i)=>row.slice(0,3).forEach(({j})=>{
   if(!pairs.some(([a,b])=>a===j&&b===i))pairs.push([i,j])
  }))
- $('#legend').textContent='球越大，提及的筆數越多。每筆每個主題只計一次。'
+ $('#legend').textContent='拖曳星空旋轉，拖曳球體移動。球上數字為資料筆數。'
  stopGraph=graph(data,pairs,extra?visible.findIndex(t=>t.name===extra):-1)
 }
 // Keep the summary grounded in matching records. Prefer sentences with both terms.
@@ -221,6 +272,10 @@ function describe(topic,host,limit){
  if(!used.size)add('small','沒有合適的完整摘句，請展開原文核對。')
  const btn=add('button','查看原文（'+hits.length+'） →')
  btn.onclick=()=>openList(topic)
+ if(host.id==='list'&&pinned.includes(topic.name)){
+  const unpin=add('button','移出全景')
+  unpin.onclick=()=>{modal.close();pinWord(topic.name)}
+ }
 }
 function openSummary(topic){
  $('#heading').textContent='過去的連結'
@@ -236,8 +291,8 @@ function openList(topic){
  }
  $('#heading').textContent=topic?topic.name+' · '+topic.hits.length+' 筆':(filter.value||'全部')+'主題排行'
  if(!topic){
-  append('p','比對標題與正文中的關鍵字。全景顯示前 14 名，點一列也能探索較少出現的主題。')
-  append('small','綠色代表心理與感受，橙色代表生命與靈性，藍色代表生活與社會。連線依兩個主題共同出現的筆數占兩者聯集的比例，聚焦時最多顯示六個鄰近主題。全景中每個主題選前三條，再合併重複連線。')
+  append('p','比對標題與正文中的關鍵字。全景顯示前 14 名和你加入的詞，點一列也能探索較少出現的主題。')
+  append('small','綠色代表心理與感受，紫色代表生命與靈性，藍色代表生活與社會，金色光環標示自訂詞。連線依兩個主題共同出現的筆數占兩者聯集的比例，聚焦時最多顯示六個鄰近主題。全景中每個主題選前三條，再合併重複連線。')
   ranking.forEach((t,i)=>{
    const b=append('button',(i+1)+'　'+t.name+'　'+t.hits.length+' 筆　›')
    b.className='rank';b.onclick=()=>{modal.close();overview(t.name)}
@@ -271,21 +326,41 @@ const make=(tag,attrs={},parent=svg)=>{
  parent.append(el);return el
 }
 const defs=make('defs')
-colors.forEach((palette,i)=>{
- const gradient=make('radialGradient',{id:'g'+i,cx:'.34',cy:'.26',r:'.8'},defs)
- palette.forEach((c,k)=>make('stop',{offset:[0,.58,1][k],'stop-color':c},gradient))
+colors.forEach(([light,base,deep],i)=>{
+ const g=make('radialGradient',{id:'g'+i,cx:'.5',cy:'.5',r:'.51',fx:'.29',fy:'.19'},defs)
+ ;[[0,light],[.09,base],[.42,deep],[.76,'#081329'],[.91,deep],[1,base]].forEach(([offset,color])=>make('stop',{offset,'stop-color':color},g))
+ const glow=make('radialGradient',{id:'halo'+i},defs)
+ ;[[0,.55],[.58,.23],[1,0]].forEach(([offset,alpha])=>make('stop',{offset,'stop-color':base,'stop-opacity':alpha},glow))
 })
-for(let i=1;i<=125;i++)make('circle',{cx:(i*37.719%100)+'%',cy:(i*i*1.718%100)+'%',r:i%5===0?2:1,fill:'#65867c',opacity:.19})
-const lines=pairs.map(([a,b])=>({a,b,line:make('line',{'stroke-width':1.35}),dot:make('circle',{r:3,fill:'#b05032'})}))
+for(let i=1;i<=450;i++)make('circle',{cx:(i*37.719%100)+'%',cy:(i*i*1.718%100)+'%',r:i%17===0?1.3:.65,fill:'#b4ddff',opacity:.12+i%7*.09,'pointer-events':'none'})
+for(const angle of [-24,17,58]){
+ make('ellipse',{cx:'50%',cy:'50%',rx:'41%',ry:'22%',stroke:'#83d5ff20','stroke-dasharray':'3 7',fill:'none',style:'transform-origin:center;transform:rotate('+angle+'deg)','pointer-events':'none'})
+}
+const lines=pairs.map(([a,b])=>({a,b,line:make('line',{'stroke-width':1.1}),dot:make('circle',{r:2.1,fill:'#b4ffff'})}))
+let yaw=0,pitch=0,orbit=null
+svg.onpointerdown=e=>{
+ if(e.target.closest('g[role]')||e.button!==0||drag||orbit)return
+ orbit={id:e.pointerId,x:e.clientX,y:e.clientY}
+ svg.setPointerCapture(e.pointerId)
+}
+svg.onpointermove=e=>{
+ if(orbit?.id!==e.pointerId)return
+ yaw+=(e.clientX-orbit.x)*.009;pitch-=(e.clientY-orbit.y)*.009
+ orbit.x=e.clientX;orbit.y=e.clientY;wake()
+}
+svg.onlostpointercapture=e=>{if(e.pointerId===orbit?.id)orbit=null}
+svg.onpointerup=svg.onpointercancel=svg.onlostpointercapture
 let active=-1,drag=null,time=0,last=0,frame=0,settle=0
 const nodes=data.map(([name,x,y,c,idea],i)=>{
  const group=make('g',{role:'button',tabindex:0,'aria-label':name})
- const ring=make('circle',{class:'ring',fill:'none',stroke:colors[c][2]+'75'},group)
+ const halo=make('circle',{fill:'url(#halo'+c+')','pointer-events':'none'},group)
+ const ring=make('circle',{class:'ring',fill:'none',stroke:pinned.includes(name)?'#ffdc86':colors[c][1]+'85','stroke-width':pinned.includes(name)?2:1},group)
  const ball=make('circle',{fill:'url(#g'+c+')'},group)
+ const orbitRing=make('ellipse',{fill:'none',stroke:colors[c][1],opacity:.56,transform:'rotate(-24)','stroke-dasharray':'12 3 2 3','pointer-events':'none'},group)
  const label=make('text',{fill:'#172f32',dy:'.36em'},group)
  label.textContent=name
  group.onpointerdown=e=>{
-  if(drag||e.button!==0)return
+  if(orbit||drag||e.button!==0)return
   drag={i,id:e.pointerId,x:e.clientX,y:e.clientY,moved:false}
   group.setPointerCapture(e.pointerId)
  }
@@ -299,13 +374,18 @@ const nodes=data.map(([name,x,y,c,idea],i)=>{
  }
  group.onpointerup=e=>{
   if(drag?.id!==e.pointerId)return
-  const click=!drag.moved;drag=null;wake()
+  const click=!drag.moved
+  if(!click){
+   const n=nodes[i]
+   n.dx=n.x-(n.anchorX??n.x);n.dy=n.y-(n.anchorY??n.y)
+  }
+  drag=null;wake()
   if(click)select(active===i?-1:i)
  }
  group.onlostpointercapture=()=>{if(drag?.i===i)drag=null}
  group.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(active===i?-1:i)}}
  group.onclick=e=>{if(e.detail===0&&!e.pointerType)select(active===i?-1:i)}
- return {name,x0:x,y0:y,c,idea,group,ring,ball,label,major:i%5===0}
+ return {name,x0:x,y0:y,c,idea,group,halo,orbitRing,ring,ball,label,major:i%5===0}
 })
 const adjacent=(a,b)=>pairs.some(([i,j])=>i===a&&j===b||j===a&&i===b)
 function select(i){
@@ -341,7 +421,7 @@ function layout(){
  nodes.forEach((n,i)=>{
   const center=i===active,k=near.indexOf(n),dim=active!==-1&&!center&&k<0
   const ratio=visible[i].hits.length/visible[0].hits.length
-  const r=dim?base*.54:center?base*1.85:Math.max(n.name.length>3?27:21,base*(.48+(searching?1:1.44)*ratio))
+  const r=dim?base*.54:center?base*1.85:Math.max(n.name.length>3?23:20,base*(.48+(searching?1:1.44)*ratio))
   n.r=r
   n.tx=w*(portrait?n.y0:n.x0)/100;n.ty=h*(portrait?n.x0:n.y0)/100
   if(center){n.tx=w/2;n.ty=h/2}
@@ -349,11 +429,20 @@ function layout(){
    const a=k*2*Math.PI/near.length-Math.PI/2
    n.tx=w*(.5+.32*Math.cos(a));n.ty=h*(.5+.32*Math.sin(a))
   }
+  n.radius=r;n.dx=0;n.dy=0
+  n.X=2*n.tx/w-1;n.Y=2*n.ty/h-1
+  n.Z=center?0:Math.sin(1.9*i+.3)*.67
+  if(i>=slots.length&&k<0&&!center){
+   n.X=.86*Math.cos(i*2.4);n.Y=.86*Math.sin(i*2.4)
+  }
+  n.halo.setAttribute('r',r*1.85)
+  n.orbitRing.setAttribute('rx',r*1.36);n.orbitRing.setAttribute('ry',r*.33)
+  n.orbitRing.style.display=center||i===0||pinned.includes(n.name)?'':'none'
   n.x??=n.tx;n.y??=n.ty
   n.group.style.opacity=dim?.25:1
   n.group.setAttribute('aria-pressed',center)
   n.ball.setAttribute('r',r);n.ring.setAttribute('r',r+(center?8:4))
-  const font=Math.min(n.name.length>3?r*.38:24,Math.max(dim?7:n.name.length>3?10:13,r*(n.name.length>3?.4:.5)))
+  const font=Math.min(n.name.length>3?r*.42:24,Math.max(dim?7:n.name.length>3?10:13,r*(n.name.length>3?.4:.5)))
   n.label.setAttribute('font-size',font)
   n.label.setAttribute('y',dim?0:-font*.39)
   n.label.textContent=n.name.length>4?Array.from(n.name).slice(0,3).join('')+'…':n.name
@@ -372,11 +461,19 @@ function draw(now){
  const dt=Math.min(40,now-last);last=now
  if(!paused)time+=dt/1000
  const w=svg.clientWidth,h=svg.clientHeight
+ if(!paused&&!orbit&&!drag&&!modal.open)yaw+=dt*.000068
+ const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch)
  nodes.forEach((n,i)=>{
+  // Rotate the 3D coordinates, then apply perspective before resolving label collisions.
+  const x=n.X*cy+n.Z*sy,z=n.Z*cy-n.X*sy
+  const y=n.Y*cp-z*sp,depth=z*cp+n.Y*sp
+  const scale=3.8/(3.8-depth)
+  n.r=n.radius*(.55+.45*scale)
+  n.anchorX=w*(.5+.45*x*scale);n.anchorY=h*(.5+.45*y*scale)
   if(drag?.i===i)return
-  const d=paused||active===i?0:Math.min(8,n.r*.18)
-  n.x+=(n.tx+d*Math.sin(time*.68+i*4)-n.x)*.16
-  n.y+=(n.ty+d*Math.cos(time*.57+i*3)-n.y)*.16
+  const d=paused||active===i?0:Math.min(6,n.r*.16)
+  n.x+=(n.anchorX+n.dx+d*Math.sin(time*.68+i*4)-n.x)*.19
+  n.y+=(n.anchorY+n.dy+d*Math.cos(time*.57+i*3)-n.y)*.19
  })
  for(let pass=0;pass<5;pass++)nodes.forEach((n,i)=>{
   for(let j=0;j<i;j++){
@@ -387,18 +484,18 @@ function draw(now){
   }
   const pad=n.r+7;n.x=Math.max(pad,Math.min(w-pad,n.x));n.y=Math.max(pad,Math.min(h-pad,n.y))
  })
- nodes.forEach(n=>n.group.setAttribute('transform','translate('+n.x+' '+n.y+')'))
+ nodes.forEach(n=>n.group.setAttribute('transform','translate('+n.x+' '+n.y+') scale('+n.r/n.radius+')'))
  lines.forEach(({a,b,line,dot},i)=>{
   const m=nodes[a],n=nodes[b],hot=(a===active||b===active)&&m.group.style.opacity==='1'&&n.group.style.opacity==='1'
-  line.setAttribute('stroke',hot?'#bc633f':active<0?'#648d8955':'#648d8920')
+  line.setAttribute('stroke',hot?'#73f5ff':active<0?'#76caff58':'#76caff23')
   line.setAttribute('x1',m.x);line.setAttribute('y1',m.y);line.setAttribute('x2',n.x);line.setAttribute('y2',n.y)
-  dot.style.display=hot?'':'none'
-  if(hot){let t=paused?.5:(time*.38+i*.16)%1;if(b===active)t=1-t
+  const lit=hot||active<0&&i%4===0;dot.style.display=lit?'':'none'
+  if(lit){let t=paused?.5:(time*.38+i*.16)%1;if(b===active)t=1-t
    dot.setAttribute('cx',m.x+t*(n.x-m.x));dot.setAttribute('cy',m.y+t*(n.y-m.y))}
  })
  if(!paused||--settle>0)frame=requestAnimationFrame(draw)
 }
-function motion(){$('#pause').textContent=paused?'漂浮':'暫停';wake()}
+function motion(){$('#pause').textContent=paused?'旋轉':'暫停';wake()}
 $('#pause').onclick=()=>{paused=!paused;motion()}
 $('#reset').onclick=()=>search('')
 document.onkeydown=e=>{if(e.key==='Escape'&&!modal.open&&e.target!==field)search('')}

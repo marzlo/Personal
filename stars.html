@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>思想星系｜拾頁</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#233f3d;background:#faf8ef;font:16px/1.65 'Songti TC','Noto Serif CJK TC',serif}
+main{min-height:100svh;display:flex;flex-direction:column;max-width:1600px;margin:auto}
+header,footer,nav{display:flex;align-items:center;gap:16px}
+header,footer{margin:0 4%;padding:16px 0;justify-content:space-between}
+a,button{color:inherit;text-decoration:none;font:14px system-ui;cursor:pointer}
+button{background:#ffffff55;border:1px solid #abbdb7;border-radius:22px;padding:9px 15px}
+button:hover,button:focus-visible{background:#e1eee6}
+h1{font-size:24px;font-weight:500;letter-spacing:.18em;margin:0}
+header{border-bottom:1px solid #d3d7cb}
+#sky{position:relative;flex:1;min-height:490px;background:radial-gradient(ellipse at 25% 38%,#8bcab42e,transparent 43%),radial-gradient(ellipse at 75% 35%,#df876a21,transparent 43%),radial-gradient(ellipse at 51% 85%,#749fc531,transparent 43%)}
+svg{position:absolute;width:100%;height:100%;overflow:hidden;user-select:none;-webkit-user-select:none}
+g[role]{cursor:grab;touch-action:none;outline:none}
+g[role]:active{cursor:grabbing}
+g:focus-visible .ring{stroke:#283f40;stroke-width:2}
+text{font-weight:600;pointer-events:none;letter-spacing:.045em}
+footer{border-top:1px solid #d3d7cb;min-height:124px;justify-content:flex-start}
+footer strong{font-size:22px;white-space:nowrap;font-weight:500}
+footer a{margin-left:auto;white-space:nowrap;color:#9a4936}
+small{font:13px/1.6 system-ui;color:#536d66}
+#note{max-width:740px}
+#note button{padding:4px 10px;margin:4px 5px 0 0;font-size:13px}
+@media(max-width:680px){
+header{gap:6px;padding:12px 0}nav{gap:6px}button{padding:8px 10px;font-size:12px}
+h1{font-size:19px;letter-spacing:.09em}
+footer{display:grid;grid-template-columns:1fr auto;gap:4px;padding:10px 0;min-height:145px}
+footer strong{font-size:19px}#note{grid-row:2;grid-column:1/-1;font-size:14px}
+#sky{min-height:510px}
+}
+</style>
+<main>
+<header><a href="./index.html">← 拾頁</a><h1>思想星系</h1><nav><button id="pause">暫停</button><button id="reset">全景</button></nav></header>
+<div id="sky"><svg aria-label="情緒、覺察與接納的關聯圖" text-anchor="middle"></svg></div>
+<footer><strong id="name">情緒的能量</strong><div id="note" aria-live="polite"></div><a id="source" href="./reflection.html">觀念拾光 ↗</a></footer>
+</main>
+<script>
+const $=q=>document.querySelector(q), svg=$('svg')
+const colors=[['#ecfff5','#8ac5af','#418c7b'],['#fff4dd','#f0ac87','#c56b50'],['#f1f8ff','#a4bddb','#557aa4']]
+const data=[
+ ['情緒',23,38,0,'先不急著分好壞。這股能量來了，我想怎麼用它？'],
+ ['恐懼',40,20,0,'我怕的是眼前的事，還是我對它的解讀？'],
+ ['感受',24,67,0,'能不能先感受身體的變化，再決定怎麼回應？'],
+ ['能量',8,57,0,'同一股緊張，有時想讓我逃開，有時提醒我準備。'],
+ ['濾鏡',12,13,0,'換一種解讀，眼前的事會有什麼不同？'],
+ ['覺察',77,37,1,'「……以為我的頭腦裡的想法、經驗、記憶、情緒就是我……」'],
+ ['靈性逃避',60,17,1,'我以為自己放下了。會不會只是切斷了和恐懼的連結？'],
+ ['麻痺',89,13,1,'當我說「沒事」，我還能感受到什麼？'],
+ ['信念',92,59,1,'是哪一個信念，讓我習慣用這種方式看事情？'],
+ ['自我',75,66,1,'我感到害怕，這能說明我是怎樣的人嗎？'],
+ ['接納',50,72,2,'如果我不等於我的情緒，我還能讓它如實存在嗎？'],
+ ['停一下',36,88,2,'下一次情緒湧上來，試著先停一個呼吸。'],
+ ['回應',65,88,2,'完整感受之後，我想採取什麼行動？'],
+ ['放下',50,43,2,'我接納了它，還是感覺不到了？']
+]
+const pairs=[[0,1],[0,2],[0,3],[0,4],[1,6],[1,13],[2,10],[2,11],[3,2],[4,1],[5,6],[5,7],[5,8],[5,9],[6,7],[6,13],[5,13],[9,10],[10,11],[10,12],[10,13],[12,9],[0,13]]
+const make=(tag,attrs={},parent=svg)=>{
+ const el=document.createElementNS(svg.namespaceURI,tag)
+ for(const key in attrs)el.setAttribute(key,attrs[key])
+ parent.append(el);return el
+}
+const defs=make('defs')
+colors.forEach((palette,i)=>{
+ const gradient=make('radialGradient',{id:'g'+i,cx:'.34',cy:'.26',r:'.8'},defs)
+ palette.forEach((c,k)=>make('stop',{offset:[0,.58,1][k],'stop-color':c},gradient))
+})
+for(let i=1;i<=125;i++)make('circle',{cx:(i*37.719%100)+'%',cy:(i*i*1.718%100)+'%',r:i%5===0?2:1,fill:'#65867c',opacity:.19})
+const lines=pairs.map(([a,b])=>({a,b,line:make('line',{'stroke-width':1.35}),dot:make('circle',{r:3,fill:'#b05032'})}))
+let active=-1,drag=null,time=0,last=0,frame=0,settle=0
+let paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+const nodes=data.map(([name,x,y,c,idea],i)=>{
+ const group=make('g',{role:'button',tabindex:0,'aria-label':name})
+ const ring=make('circle',{class:'ring',fill:'none',stroke:colors[c][2]+'75'},group)
+ const ball=make('circle',{fill:'url(#g'+c+')'},group)
+ const label=make('text',{fill:'#172f32',dy:'.36em'},group)
+ label.textContent=name
+ group.onpointerdown=e=>{
+  if(drag||e.button!==0)return
+  drag={i,id:e.pointerId,x:e.clientX,y:e.clientY,moved:false}
+  group.setPointerCapture(e.pointerId)
+ }
+ group.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return
+  if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5)drag.moved=true
+  if(!drag.moved)return
+  const box=svg.getBoundingClientRect(),n=nodes[i]
+  n.tx=e.clientX-box.left;n.ty=e.clientY-box.top
+  n.x=n.tx;n.y=n.ty;wake()
+ }
+ group.onpointerup=e=>{
+  if(drag?.id!==e.pointerId)return
+  const click=!drag.moved;drag=null;wake()
+  if(click)select(active===i?-1:i)
+ }
+ group.onlostpointercapture=()=>{if(drag?.i===i)drag=null}
+ group.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(active===i?-1:i)}}
+ group.onclick=e=>{if(e.detail===0&&!e.pointerType)select(active===i?-1:i)}
+ return {name,x0:x,y0:y,c,idea,group,ring,ball,label,major:i%5===0}
+})
+const adjacent=(a,b)=>pairs.some(([i,j])=>i===a&&j===b||j===a&&i===b)
+function select(i){
+ active=i
+ const n=nodes[i],note=$('#note'),source=$('#source')
+ $('#name').textContent=n?.name||'情緒的能量'
+ note.textContent=n?.idea||'點一顆球，看看它和誰相連。拖動球體，可以重新安排位置。'
+ source.textContent=i===5?'第 72 頁摘錄 ↗':'觀念拾光 ↗'
+ source.href=i===5?'https://pickle-trail-279.notion.site/3902665ad10d4774a7caed306ec35e64':'./reflection.html'
+ const row=document.createElement('div');note.append(row)
+ if(i===5||i===-1){
+  const info=document.createElement('small')
+  info.textContent=i===5?'2024.07.13　李如心《唯識真義（上冊）》':'從「恐懼」走到「靈性逃避」，再點「覺察」重讀舊摘錄。'
+  row.append(info)
+ }else nodes.forEach((v,j)=>{
+  if(!adjacent(i,j))return
+  const btn=document.createElement('button');btn.textContent=v.name;btn.onclick=()=>select(j);row.append(btn)
+ })
+ layout()
+}
+function layout(){
+ const w=svg.clientWidth,h=svg.clientHeight,portrait=w<h
+ const scale=Math.min(1.25,w/830,h/520),base=Math.max(22,35*scale)
+ const near=nodes.filter((_,i)=>adjacent(active,i))
+ nodes.forEach((n,i)=>{
+  const center=i===active,k=near.indexOf(n),dim=active!==-1&&!center&&k<0
+  const r=dim?base*.56:center?base*1.65:n.major?base*1.44:base*(n.name.length>3?1.27:1)
+  n.r=r
+  n.tx=w*(portrait?n.y0:n.x0)/100;n.ty=h*(portrait?n.x0:n.y0)/100
+  if(center){n.tx=w/2;n.ty=h/2}
+  if(k>=0){
+   const a=k*2*Math.PI/near.length-Math.PI/2
+   n.tx=w*(.5+.32*Math.cos(a));n.ty=h*(.5+.32*Math.sin(a))
+  }
+  n.x??=n.tx;n.y??=n.ty
+  n.group.style.opacity=dim?.25:1
+  n.group.setAttribute('aria-pressed',center)
+  n.ball.setAttribute('r',r);n.ring.setAttribute('r',r+(center?8:4))
+  n.label.setAttribute('font-size',Math.min(26,r*(n.name.length>3?.43:.53)))
+  if(dim)svg.insertBefore(n.group,svg.querySelector('g[role]'))
+ })
+ if(active>=0)svg.append(nodes[active].group)
+ wake()
+}
+function wake(){settle=55;if(!frame)frame=requestAnimationFrame(draw)}
+function draw(now){
+ frame=0
+ const dt=Math.min(40,now-last);last=now
+ if(!paused)time+=dt/1000
+ const w=svg.clientWidth,h=svg.clientHeight
+ nodes.forEach((n,i)=>{
+  if(drag?.i===i)return
+  const d=paused||active===i?0:Math.min(8,n.r*.18)
+  n.x+=(n.tx+d*Math.sin(time*.68+i*4)-n.x)*.16
+  n.y+=(n.ty+d*Math.cos(time*.57+i*3)-n.y)*.16
+ })
+ for(let pass=0;pass<5;pass++)nodes.forEach((n,i)=>{
+  for(let j=0;j<i;j++){
+   const b=nodes[j],x=n.x-b.x||.01,y=n.y-b.y,L=Math.hypot(x,y),over=n.r+b.r+13-L
+   if(over<=0)continue
+   const f=drag?.i===i?0:drag?.i===j?1:i===active?0:j===active?1:.5
+   n.x+=x/L*over*f;n.y+=y/L*over*f;b.x-=x/L*over*(1-f);b.y-=y/L*over*(1-f)
+  }
+  const pad=n.r+7;n.x=Math.max(pad,Math.min(w-pad,n.x));n.y=Math.max(pad,Math.min(h-pad,n.y))
+ })
+ nodes.forEach(n=>n.group.setAttribute('transform','translate('+n.x+' '+n.y+')'))
+ lines.forEach(({a,b,line,dot},i)=>{
+  const m=nodes[a],n=nodes[b],hot=a===active||b===active
+  line.setAttribute('stroke',hot?'#bc633f':active<0?'#648d8990':'#648d8920')
+  line.setAttribute('x1',m.x);line.setAttribute('y1',m.y);line.setAttribute('x2',n.x);line.setAttribute('y2',n.y)
+  dot.style.display=hot?'':'none'
+  if(hot){let t=paused?.5:(time*.38+i*.16)%1;if(b===active)t=1-t
+   dot.setAttribute('cx',m.x+t*(n.x-m.x));dot.setAttribute('cy',m.y+t*(n.y-m.y))}
+ })
+ if(!paused||--settle>0)frame=requestAnimationFrame(draw)
+}
+function motion(){$('#pause').textContent=paused?'漂浮':'暫停';wake()}
+$('#pause').onclick=()=>{paused=!paused;motion()}
+$('#reset').onclick=()=>select(-1)
+document.onkeydown=e=>{if(e.key==='Escape')select(-1)}
+new ResizeObserver(layout).observe(svg)
+select(-1);motion()
+</script></html>

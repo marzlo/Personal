@@ -45,10 +45,21 @@ dialog a:hover{background:#fff}
 #source{color:#99442c;margin-left:auto;white-space:nowrap}
 mark{background:#f5d8a6}
 @media(max-width:680px){#tools{gap:6px}#tools small{min-width:100%;order:3}#tools button{margin-left:auto}#sky{min-height:540px}}
+
+#lookup,#saved{margin:8px 4% 0;display:flex;gap:8px;align-items:center}
+#lookup input{min-width:0;flex:1;max-width:480px;background:#fff9;border:1px solid #abbdb7;border-radius:24px;padding:9px 14px;font:16px system-ui;color:inherit}
+#lookup button[type=submit]{color:white;background:#305c53}
+#saved{overflow:auto;white-space:nowrap}
+#saved:empty{display:none}
+#saved button{font-size:13px;padding:5px 12px}
+#name{white-space:normal;overflow-wrap:anywhere;max-width:40vw}
+#legend{overflow-wrap:anywhere}#message{margin:0 4%;overflow-wrap:anywhere}
 </style>
 <main>
 <header><a href="./index.html">← 拾頁</a><h1>思想星系</h1><nav><button id="pause">暫停</button><button id="reset">全景</button></nav></header>
 <div id="tools"><select aria-label="資料來源" id="filter"></select><small id="legend">正在讀取歷史資料…</small><a href="./emotion-stars.html">情緒小圖 ↗</a><button id="rank">主題排行</button></div>
+<form id="lookup"><input type="search" id="keyword" required maxlength="40" autocomplete="off" aria-label="搜尋歷史資料" placeholder="輸入關鍵字，例如：價值完成"><button type="submit">連結</button><button type="button" id="save" hidden>收藏</button></form>
+<div id="saved"></div><small id="message" role="status"></small>
 <div id="sky"><svg aria-label="依歷史資料出現筆數排列的主題關聯圖" text-anchor="middle"></svg></div>
 <footer><strong id="name">歷史資料</strong><div id="note" aria-live="polite"></div><button id="source">查看資料</button></footer>
 </main>
@@ -81,7 +92,40 @@ for(const t of ['',...types]){
 }
 const slots=[[49,46],[22,34],[78,35],[31,72],[68,73],[50,13],[10,68],[91,68],[21,12],[79,11],[49,85],[8,36],[92,35],[35,15]]
 let ranking,visible,links,total,stopGraph=()=>{}
+let query=''
+const field=$('#keyword'),save=$('#save'),message=$('#message')
+const key='shiye.stars.keywords.v1'
+let saved=[]
+try{
+ const items=JSON.parse(localStorage.getItem(key)||'[]')
+ if(Array.isArray(items))saved=items.filter(t=>typeof t==='string'&&t.trim()&&t.length<=40)
+}catch{}
+function chips(){
+ $('#saved').replaceChildren()
+ for(const word of saved){
+  const b=document.createElement('button')
+  b.textContent=word;b.onclick=()=>search(word);$('#saved').append(b)
+ }
+ save.hidden=!query
+ save.textContent=saved.includes(query)?'取消收藏':'收藏'
+}
+save.onclick=()=>{
+ const next=saved.includes(query)?saved.filter(w=>w!==query):[query,...saved]
+ try{
+  localStorage.setItem(key,JSON.stringify(next));saved=next;chips()
+  if(!message.textContent.includes('找不到'))message.textContent=saved.includes(query)?'已收藏在此瀏覽器。':'已取消收藏。'
+ }catch{message.textContent='無法寫入此瀏覽器，仍可搜尋。'}
+}
+function search(word){
+ query=word.trim().replace(/\s+/g,' ')
+ field.value=query;field.blur();overview()
+}
+$('#lookup').onsubmit=e=>{e.preventDefault();search(field.value)}
+field.oninput=()=>{save.hidden=field.value.trim()!==query||!query;if(!field.value&&query){query='';overview()}}
 function overview(extra){
+ if(extra){query='';field.value=''}
+ message.textContent=''
+ chips()
  stopGraph()
  svg.replaceChildren()
  const matches=r=>!filter.value||r.type===filter.value
@@ -90,6 +134,27 @@ function overview(extra){
   .filter(t=>t.hits.length).sort((a,b)=>b.hits.length-a.hits.length)
  visible=ranking.slice(0,slots.length)
  if(extra&&!visible.some(t=>t.name===extra))visible[visible.length-1]=ranking.find(t=>t.name===extra)
+ if(query){
+  const re=new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i')
+  const hits=historyData.records.filter(r=>matches(r)&&re.test(r.text))
+  if(!hits.length){
+   message.textContent='「'+query+'」在此範圍找不到完全相符的字詞。可試較短的詞、繁體字或切換來源。下方顯示原本的全景。'
+   if(!saved.includes(query))save.hidden=true
+  }else{
+   const set=new Set(hits)
+   const topic={name:query,re,hits,c:2,words:[query],custom:true}
+   const neighbors=ranking.filter(t=>!t.words.some(w=>w.toLowerCase()===query.toLowerCase())&&t.name!==query)
+    .map(t=>({...t,hits:t.hits.filter(r=>set.has(r)),within:query}))
+    .filter(t=>t.hits.length).sort((a,b)=>b.hits.length-a.hits.length)
+   visible=[topic,...neighbors.slice(0,6)]
+   const pairs=visible.slice(1).map((_,i)=>[0,i+1])
+   links=visible.map((t,i)=>i?[{j:0,common:t.hits.length}]:
+    visible.slice(1).map((v,k)=>({j:k+1,common:v.hits.length})))
+   $('#legend').textContent='精確比對「'+query+'」共 '+hits.length+' 筆。'+(neighbors.length?'外圈顯示共同出現最多的主題與筆數。':'沒有其他已知主題共同出現。')
+   stopGraph=graph(visible.map((t,i)=>[t.name,...slots[i],t.c]),pairs,0,true)
+   return
+  }
+ }
  const data=visible.map((t,i)=>[t.name,...slots[i],t.c])
  links=visible.map((t,i)=>{
   const set=new Set(t.hits)
@@ -120,6 +185,7 @@ function openList(topic){
    b.className='rank';b.onclick=()=>{modal.close();overview(t.name)}
   })
  }else{
+  if(topic.within)append('p','只列出同時含有「'+topic.within+'」的資料。')
   append('p','比對用詞　'+topic.words.join('、'))
   append('small',types.map(t=>t+' '+topic.hits.filter(r=>r.type===t).length).join('　'))
   append('p','手寫含未校對的辨識草稿，點選可看原圖。書籍日期為更新日。')
@@ -137,7 +203,7 @@ function openList(topic){
 $('#rank').onclick=()=>openList()
 filter.onchange=()=>overview()
 let paused=matchMedia('(prefers-reduced-motion: reduce)').matches
-function graph(data,pairs,initial){
+function graph(data,pairs,initial,searching=false){
 const make=(tag,attrs={},parent=svg)=>{
  const el=document.createElementNS(svg.namespaceURI,tag)
  for(const key in attrs)el.setAttribute(key,attrs[key])
@@ -182,6 +248,8 @@ const nodes=data.map(([name,x,y,c,idea],i)=>{
 })
 const adjacent=(a,b)=>pairs.some(([i,j])=>i===a&&j===b||j===a&&i===b)
 function select(i){
+ if(searching&&i>0){openList(visible[i]);return}
+ if(searching&&i<0)i=0
  active=i
  const n=nodes[i],note=$('#note'),source=$('#source')
  const topic=visible[i]
@@ -190,10 +258,10 @@ function select(i){
  source.textContent=n?'查看原文':'統計方式'
  source.onclick=()=>openList(topic)
  if(n){
-  note.textContent='占這組資料的 '+(topic.hits.length/total*100).toFixed(1)+'%。與下列主題共同出現的筆數'
+  note.textContent=searching?'點外圈看共同原文，點「查看原文」看全部命中。':'占這組資料的 '+(topic.hits.length/total*100).toFixed(1)+'%。與下列主題共同出現的筆數'
  }else note.textContent='點選主題查看原文，或拖動球體調整位置。'
  const row=document.createElement('div');note.append(row)
- const related=n?links[i].filter(v=>adjacent(i,v.j)).slice(0,4):[0,1,2].map(j=>({j,common:visible[j].hits.length}))
+ const related=n?links[i].filter(v=>adjacent(i,v.j)).slice(0,searching?6:4):[0,1,2].map(j=>({j,common:visible[j].hits.length}))
  related.forEach(({j,common})=>{
   const btn=document.createElement('button')
   btn.textContent=visible[j].name+' '+common;btn.onclick=()=>select(j);row.append(btn)
@@ -207,7 +275,7 @@ function layout(){
  nodes.forEach((n,i)=>{
   const center=i===active,k=near.indexOf(n),dim=active!==-1&&!center&&k<0
   const ratio=visible[i].hits.length/visible[0].hits.length
-  const r=dim?base*.54:center?base*1.85:Math.max(n.name.length>3?27:21,base*(.48+1.44*ratio))
+  const r=dim?base*.54:center?base*1.85:Math.max(n.name.length>3?27:21,base*(.48+(searching?1:1.44)*ratio))
   n.r=r
   n.tx=w*(portrait?n.y0:n.x0)/100;n.ty=h*(portrait?n.x0:n.y0)/100
   if(center){n.tx=w/2;n.ty=h/2}
@@ -219,10 +287,10 @@ function layout(){
   n.group.style.opacity=dim?.25:1
   n.group.setAttribute('aria-pressed',center)
   n.ball.setAttribute('r',r);n.ring.setAttribute('r',r+(center?8:4))
-  const font=Math.min(24,Math.max(dim?7:n.name.length>3?10:13,r*(n.name.length>3?.4:.5)))
+  const font=Math.min(n.name.length>3?r*.38:24,Math.max(dim?7:n.name.length>3?10:13,r*(n.name.length>3?.4:.5)))
   n.label.setAttribute('font-size',font)
   n.label.setAttribute('y',dim?0:-font*.39)
-  n.label.textContent=n.name
+  n.label.textContent=n.name.length>4?Array.from(n.name).slice(0,3).join('')+'…':n.name
   if(!dim){
    const count=make('tspan',{x:0,dy:font*1.12,'font-size':font*.75,'font-weight':400},n.label)
    count.textContent=visible[i].hits.length
@@ -266,8 +334,8 @@ function draw(now){
 }
 function motion(){$('#pause').textContent=paused?'漂浮':'暫停';wake()}
 $('#pause').onclick=()=>{paused=!paused;motion()}
-$('#reset').onclick=()=>select(-1)
-document.onkeydown=e=>{if(e.key==='Escape')select(-1)}
+$('#reset').onclick=()=>search('')
+document.onkeydown=e=>{if(e.key==='Escape'&&!modal.open&&e.target!==field)search('')}
 const observer=new ResizeObserver(layout)
 observer.observe(svg)
 select(initial);motion()

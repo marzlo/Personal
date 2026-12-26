@@ -106,6 +106,14 @@ textarea{font:inherit;background:#191c3a;color:inherit;border:1px solid #686d87;
 #views small{flex:1;min-width:110px}
 #emptyTime:not([hidden]){z-index:1;position:absolute;inset:20% 7%;text-align:center;color:#dcd4eb;overflow-wrap:anywhere}
 #emptyTime button{display:block;margin:14px auto}
+
+.conceptTitle{font-size:22px;margin:0 0 8px;color:#f5dbb5}
+.conceptSection{display:block;margin-top:14px;color:#c4dfcf}
+#list a.conceptRef,#brief a.conceptRef{display:inline-block;width:auto;border:0;padding:0 0 5px;font-size:13px;color:#c2cbe9}
+#brief details,#list details{cursor:pointer;font:14px/1.7 system-ui;color:#c2cbe9;margin-top:12px}
+#brief .contextLink,#list button.contextLink{display:inline-block;background:none;color:#c4dfcf;margin-right:8px}
+#brief button,#list button:not(.rank){display:inline-block;margin-right:8px}
+#brief,#list{line-height:1.75}
 </style>
 <main>
 <header><a href="./index.html">← 拾頁</a><h1>思想星系</h1><nav><button id="pause">暫停</button></nav></header>
@@ -129,6 +137,7 @@ textarea{font:inherit;background:#191c3a;color:inherit;border:1px solid #686d87;
 <script src="./handwritten-data.js"></script>
 <script src="./handwritten-imports.js"></script>
 <script src="./handwritten-sync.js"></script>
+<script src="./star-concepts.js"></script>
 <script src="./star-history.js"></script>
 <script>
 const $=q=>document.querySelector(q), svg=$('svg')
@@ -427,8 +436,8 @@ function overview(extra){
  $('#legend').textContent='拖曳星空旋轉，拖曳球體移動。球上數字為資料筆數。'
  stopGraph=graph(data,pairs,extra?visible.findIndex(t=>t.name===extra):-1)
 }
-// Keep the summary grounded in matching records. Prefer sentences with both terms.
-function describe(topic,host,limit){
+
+function describe(topic,host){
  host.replaceChildren()
  const add=(tag,text)=>{
   const el=document.createElement(tag)
@@ -442,33 +451,75 @@ function describe(topic,host,limit){
  const label=within?'「'+within+'」與「'+name+'」':'「'+name+'」'
  const breakdown=types.map(t=>[t,hits.filter(r=>r.type===t).length]).filter(v=>v[1])
   .map(([t,n])=>t+' '+n+' 筆').join('、')
- add('small','關聯摘要　 · 　'+breakdown)
- const related=common.length?'其中也常出現'+common.map(t=>t.name+'（'+t.count+' 筆）').join('、')+'。':''
- add('p',hits.length+' 筆資料'+(within?'同時':'')+'提到'+label+'。'+related)
- const extracts=[]
- for(const r of hits){
-  const body=r.text.slice(r.title.length).trim()
-  const parts=body.split(/(?<=[。！？!?])/)
-  const candidates=within?parts.concat(parts.slice(1).map((s,i)=>parts[i]+s)):parts
-  for(const part of candidates){
-   const s=part.trim()
-   if(s.length<12||s.length>(within?145:110)||!(within?visible[0].re:topic.re).test(s)||/[#|〔〕]|待確認|^[-*•]|^\d+[.、]/.test(s))continue
-   const both=within&&topic.re.test(s)
-   if(within&&!both&&s.length>95)continue
-   const score=(both?100:0)+(s.endsWith('。')?8:0)+(r.type==='手寫'?-6:0)-Math.abs(48-s.length)/12
-   extracts.push({s,r,score})
+ // Interpretations are labeled separately from counts and source material.
+ const main=within||name
+ const definition=conceptGuide.get(main)
+ const bridge=beliefConnections.get(main==='信念'?within&&name:name==='信念'?main:null)
+ const belief=main==='信念'||name==='信念'
+ const title=add('h3',within?label+'有什麼關聯？':definition?main+'是什麼？':'「'+main+'」在筆記裡怎麼用？')
+ title.className='conceptTitle'
+ if(bridge)add('p',bridge)
+ else if(definition)add('p',definition)
+ if(!bridge&&within&&main!==name&&conceptGuide.has(name))add('p',conceptGuide.get(name))
+ const section=(name)=>{
+  const e=add('strong',name);e.className='conceptSection'
+ }
+ const cite=(record)=>{
+  const link=add('a','讀原文 · '+record.title.slice(0,42)+' ↗')
+  link.href=record.url;link.className='conceptRef';link.target='_blank';link.rel='noopener'
+ }
+ const angles=belief?beliefAngles.map(([title,source,clue,text])=>({
+  title,text,r:hits.find(r=>r.title.includes(source)&&r.text.includes(clue))
+ })).filter(a=>a.r):[]
+ if(belief&&!within){
+  section('拿一件小事來看')
+  add('p','朋友一天沒回訊息。你想到「他是不是在生我的氣？」再往下問，可能會發現一條自己默認的規則：「如果我很重要，對方就會立刻回我。」這條規則就是這個例子裡的信念。')
+ }
+ if(angles.length){
+  const deep=add('details','')
+  const head=document.createElement('summary')
+  head.textContent='從 '+Math.min(angles.length,within?2:3)+' 篇筆記看信念'
+  deep.append(head)
+  deep.open=host.id==='list'
+  const preferred={自我:'自我',感受:'感受',內在:'發現',意識:'解讀',情緒:'感受',生命:'改變'}[name]
+  angles.sort((a,b)=>Number(b.title===preferred)-Number(a.title===preferred))
+  for(const a of angles.slice(0,within?2:3)){
+   deep.append(add('p',a.title+'　'+a.text))
+   cite(a.r);deep.append(host.lastChild)
+  }
+  if(!within&&angles.length>=2){
+   section('回到那則訊息');deep.append(host.lastChild)
+   deep.append(add('p','你知道的是對方還沒回覆。把「他不在乎我」當作一個可以檢驗的猜想，你會想再了解什麼？'))
   }
  }
- const used=new Set(),sentences=new Set()
- for(const {s,r} of extracts.sort((a,b)=>b.score-a.score)){
-  if(used.has(r)||sentences.has(s))continue
-  if(within&&!topic.re.test(s)&&used.size)break
-  add('blockquote',s)
-  add('small','摘自 '+r.title.slice(0,42)+(r.title.length>42?'…':'')+(r.type==='手寫'?' · '+r.status:''))
-  used.add(r);sentences.add(s)
-  if(used.size===limit)break
+ // Look for recurring contexts in the same sentence rather than assigning
+ // a meaning from article-level co-occurrence alone.
+ const relevant=within?literal(within):topic.re
+ const passages=hits.map(r=>({r,lines:r.text.split(/[。！？!?]/).filter(s=>s.length<=200&&relevant.test(s)&&(!within||topic.re.test(s)))}))
+ const context=ranking.filter(t=>![main,name].includes(t.name)&&!t.words.includes(main))
+  .map(t=>({name:t.name,records:passages.filter(p=>p.lines.some(s=>t.re.test(s))).map(p=>p.r)}))
+  .filter(t=>t.records.length>=2).sort((a,b)=>b.records.length-a.records.length)
+ if(!angles.length||within){
+  if(!definition)add('small','這個詞尚無專題釋義。以下依所選資料整理。')
+  if(context.length){
+   section('反覆出現的脈絡')
+   const strands=context.slice(0,2)
+   add('p','在提到'+label+'的句子裡，也常談到'+strands.map(t=>'「'+t.name+'」（'+t.records.length+' 筆）').join('和')+'。')
+   for(const t of strands){
+    const b=add('button','讀「'+t.name+'」相關段落 · '+t.records.length+' 筆')
+    b.className='contextLink'
+    b.onclick=()=>openList({...topic,hits:t.records,context:t.name,parent:topic})
+   }
+  }else if(within){
+   add('p','這兩個主題在 '+hits.length+' 筆資料中一起出現。目前沒有足夠的相近段落可以歸納兩者如何相互影響。')
+  }
  }
- if(!used.size)add('small','沒有合適的完整摘句，請展開原文核對。')
+ const stats=add('details','')
+ const head=document.createElement('summary')
+ head.textContent='資料分布與關聯 · '+hits.length+' 筆';stats.append(head)
+ const detail=document.createElement('p')
+ detail.textContent=breakdown+(common.length?'。同篇常見主題包括'+common.map(t=>t.name+'（'+t.count+' 筆）').join('、')+'。':'')
+ stats.append(detail)
  const btn=add('button','查看原文（'+hits.length+'） →')
  btn.onclick=()=>openList(topic)
  const talk=add('button','對話 · 思考軌跡')
@@ -481,7 +532,7 @@ function describe(topic,host,limit){
 function openSummary(topic){
  stopTime()
  $('#heading').textContent='過去的連結'
- describe(topic,$('#list'),2)
+ describe(topic,$('#list'))
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
 }
@@ -502,7 +553,8 @@ function openList(topic){
   })
  }else{
   const back=append('button','← 返回摘要')
-  back.onclick=()=>openSummary(topic)
+  back.onclick=()=>openSummary(topic.parent||topic)
+  if(topic.context)append('p','同句脈絡 · '+topic.context)
   if(topic.within)append('p','只列出同時含有「'+topic.within+'」的資料。')
   append('p','比對用詞　'+topic.words.join('、'))
   append('small',types.map(t=>t+' '+topic.hits.filter(r=>r.type===t).length).join('　'))
@@ -511,7 +563,11 @@ function openList(topic){
    const a=append('a','');a.href=r.url;a.target='_blank';a.rel='noopener'
    append('small',[r.type,r.status,r.date].filter(Boolean).join(' · ')+' ↗',a)
    append('div',r.title.slice(0,65),a)
-   const m=topic.re.exec(r.text),end=m.index+m[0].length
+   const contextRe=topic.context&&ranking.find(t=>t.name===topic.context)?.re
+   const sentence=contextRe&&r.text.split(/[。！？!?]/).find(s=>s.length<=200&&topic.re.test(s)&&contextRe.test(s)&&(!topic.within||literal(topic.within).test(s)))
+   const m=topic.re.exec(sentence||r.text)
+   if(sentence)m.index+=r.text.indexOf(sentence)
+   const end=m.index+m[0].length
    a.append((m.index>32?'…':'')+r.text.slice(Math.max(0,m.index-32),m.index))
    append('mark',m[0],a);a.append(r.text.slice(end,end+56)+(r.text.length>end+56?'…':''))
   }
@@ -606,7 +662,7 @@ function select(i){
  $('#hint').textContent='對話主題 · '+currentTopic.name
  const brief=$('#brief')
  brief.hidden=!searching
- if(searching)describe(topic,brief,1)
+ if(searching)describe(topic,brief)
  else brief.replaceChildren()
  $('#name').textContent=n?topic.name+' · '+topic.hits.length+' 筆':'最常出現'
  note.replaceChildren()

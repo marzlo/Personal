@@ -137,6 +137,11 @@ dialog:has(.crossGrid){width:min(1050px,95vw)}
 .crossGrid section{overflow-wrap:anywhere}
 .crossGrid select{font-size:14px}
 #books button:disabled{opacity:.45}
+
+[data-series-names] strong{display:block;color:#f3d6a3;margin:10px 0 4px}
+[data-series-names] p{white-space:pre-wrap;overflow-wrap:anywhere}
+[data-series-names] small{display:block;border-top:1px solid #535471;margin-top:14px;padding-top:10px;color:#b8d5c5}
+#seriesTerms{max-width:min(215px,89vw);text-overflow:ellipsis}
 </style>
 <main>
 <header><a href="./index.html">← 拾頁</a><h1>思想星系</h1><nav><button id="pause">暫停</button></nav></header>
@@ -147,7 +152,7 @@ dialog:has(.crossGrid){width:min(1050px,95vw)}
 <small>累計至所選年份。書籍依更新日，Podcast、金句依建立日。當年沒有新增紀錄的全景球會淡出，未標日期的紀錄另列。</small>
 </section>
 <section id="crossPanel"><div id="crossLegend"></div><button id="changeSet">換書</button><button id="crossTable">所有主題</button><small>大球代表書籍，金色球連到共同提及它的書。數字為筆記段數，主題球依各書命中占比的平均值縮放。點主題對照原文。</small></section>
-<div id="tools"><button id="pick">選書</button><select aria-label="資料來源" id="filter"></select><small id="legend">正在讀取歷史資料…</small><a href="./emotion-stars.html">情緒小圖 ↗</a><button id="rank">主題排行</button></div>
+<div id="tools"><select id="seriesTerms" hidden aria-label="系列深讀名詞"></select><button id="pick">選書</button><select aria-label="資料來源" id="filter"></select><small id="legend">正在讀取歷史資料…</small><a href="./emotion-stars.html">情緒小圖 ↗</a><button id="rank">主題排行</button></div>
 <section id="bookScope" hidden><button id="clearBook">取消篩選</button><a id="bookTitle" target="_blank" rel="noopener"></a><label><input id="includeRefs" type="checkbox"><span id="refCount"></span></label><small id="bookCount"></small></section>
 <form id="lookup"><input type="search" id="keyword" required maxlength="40" autocomplete="off" aria-label="搜尋歷史資料" placeholder="輸入關鍵字，例如：價值完成"><button type="submit">連結</button><button type="button" id="pin" hidden>加入全景</button><button type="button" id="save" hidden>收藏</button></form>
 <div id="saved"></div><small id="message" role="status"></small>
@@ -163,6 +168,8 @@ dialog:has(.crossGrid){width:min(1050px,95vw)}
 <script src="./handwritten-data.js"></script>
 <script src="./handwritten-imports.js"></script>
 <script src="./handwritten-sync.js"></script>
+<script src="./sync-worker-config.js"></script>
+<script src="./star-series.js"></script>
 <script src="./star-concepts.js"></script>
 <script src="./star-history.js"></script>
 <script>
@@ -323,6 +330,7 @@ function startCross(books){
   const list=$('#list');list.replaceChildren()
   $('#heading').textContent=t.name+' · 跨書對照'
   const back=el(list,'button','← 所有主題');back.onclick=()=>matrix()
+  starSeries.attach(list,[t.name],conceptGuide.has(t.name))
   if(conceptGuide.has(t.name))el(list,'p',conceptGuide.get(t.name))
   const beliefReading=[
    ['防衛反應','鬆開信念與防衛，看看自己一直想保護什麼。'],
@@ -598,6 +606,11 @@ function search(word){
  query=word.trim().replace(/\s+/g,' ')
  field.value=query;field.blur();overview()
 }
+$('#seriesTerms').onchange=e=>{
+ const value=e.target.value
+ if(value)search(value)
+ e.target.selectedIndex=0
+}
 $('#lookup').onsubmit=e=>{e.preventDefault();search(field.value)}
 field.oninput=()=>{pin.hidden=field.value.trim()!==query||!query;save.hidden=field.value.trim()!==query||!query;if(!field.value&&query){query='';overview()}}
 function overview(extra){
@@ -661,6 +674,10 @@ function overview(extra){
    }
   }
   currentTopic=null;$('#brief').hidden=true;$('#talk').disabled=true
+  if(query){
+   const brief=$('#brief');brief.replaceChildren();brief.hidden=false
+   starSeries.attach(brief,[query],false)
+  }
   $('#hint').textContent='請切換年份、來源或關鍵字。'
   $('#name').textContent='沒有相符紀錄';$('#note').replaceChildren()
   $('#legend').textContent='目前範圍沒有符合的主題。'
@@ -705,6 +722,7 @@ function describe(topic,host){
  const belief=main==='信念'||name==='信念'
  const title=add('h3',within?label+'有什麼關聯？':definition?main+'是什麼？':'「'+main+'」在筆記裡怎麼用？')
  title.className='conceptTitle'
+ starSeries.attach(host,[main,name],!!(definition||bridge||conceptGuide.has(name)))
  if(bridge)add('p',bridge)
  else if(definition)add('p',definition)
  if(!bridge&&within&&main!==name&&conceptGuide.has(name))add('p',conceptGuide.get(name))
@@ -747,7 +765,7 @@ function describe(topic,host){
   .map(t=>({name:t.name,records:passages.filter(p=>p.lines.some(s=>t.re.test(s))).map(p=>p.r)}))
   .filter(t=>t.records.length>=2).sort((a,b)=>b.records.length-a.records.length)
  if(!angles.length||within){
-  if(!definition)add('small','這個詞尚無專題釋義。以下依所選資料整理。')
+  if(!definition&&!bridge)add('small','以下依所選資料整理相關脈絡。')
   if(context.length){
    section('反覆出現的脈絡')
    const strands=context.slice(0,2)
@@ -1021,6 +1039,8 @@ observer.observe(svg)
 select(initial);motion()
 return ()=>{observer.disconnect();cancelAnimationFrame(frame)}
 }
-overview()
+const initialTerm=new URLSearchParams(location.hash.slice(1)).get('term')
+if(initialTerm)search(initialTerm)
+else overview()
 if(location.hash==='#compare'&&exampleBooks.length===3)startCross(exampleBooks)
 </script></html>

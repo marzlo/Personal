@@ -124,15 +124,29 @@ textarea{font:inherit;background:#191c3a;color:inherit;border:1px solid #686d87;
 #bookList small{display:block}
 #books nav{flex-wrap:wrap;gap:4px}
 #books nav input{flex-basis:100%}
+
+body:not(.cross) #crossPanel,.cross :is(#filter,#pick,#rank,#legend,#bookScope,#clock,#timeline,#talk,#hint,#lookup,#saved,#brief,#message,#tools){display:none!important}
+#crossPanel{margin:8px 4%}
+#crossLegend span{display:block;font-size:15px}
+#crossPanel button,#multi button{margin:4px}
+#multi{width:100%}
+#chosen{max-height:20svh;overflow:auto}
+#books:has(#multi:not([hidden])) nav{position:static}
+dialog:has(.crossGrid){width:min(1050px,95vw)}
+.crossGrid{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+.crossGrid section{overflow-wrap:anywhere}
+.crossGrid select{font-size:14px}
+#books button:disabled{opacity:.45}
 </style>
 <main>
 <header><a href="./index.html">← 拾頁</a><h1>思想星系</h1><nav><button id="pause">暫停</button></nav></header>
-<nav id="views" aria-label="觀看方式"><button id="reset">全景</button><button id="timeline" aria-pressed="false">時光</button><button id="talk">對話</button><small id="hint"></small></nav>
+<nav id="views" aria-label="觀看方式"><button id="reset">全景</button><button id="cross">跨書比較</button><button id="timeline" aria-pressed="false">時光</button><button id="talk">對話</button><small id="hint"></small></nav>
 <section id="clock" hidden>
 <div><strong id="stamp"></strong><label><input type="checkbox" id="unknown"><span id="missing"></span></label></div>
 <div><button id="play">▶ 播放</button><small id="startYear"></small><input id="year" type="range" min="0" step="1" aria-label="累積截止年份"><small id="endYear"></small></div>
 <small>累計至所選年份。書籍依更新日，Podcast、金句依建立日。當年沒有新增紀錄的全景球會淡出，未標日期的紀錄另列。</small>
 </section>
+<section id="crossPanel"><div id="crossLegend"></div><button id="changeSet">換書</button><button id="crossTable">所有主題</button><small>大球代表書籍，金色球連到共同提及它的書。數字為筆記段數，主題球依各書命中占比的平均值縮放。點主題對照原文。</small></section>
 <div id="tools"><button id="pick">選書</button><select aria-label="資料來源" id="filter"></select><small id="legend">正在讀取歷史資料…</small><a href="./emotion-stars.html">情緒小圖 ↗</a><button id="rank">主題排行</button></div>
 <section id="bookScope" hidden><button id="clearBook">取消篩選</button><a id="bookTitle" target="_blank" rel="noopener"></a><label><input id="includeRefs" type="checkbox"><span id="refCount"></span></label><small id="bookCount"></small></section>
 <form id="lookup"><input type="search" id="keyword" required maxlength="40" autocomplete="off" aria-label="搜尋歷史資料" placeholder="輸入關鍵字，例如：價值完成"><button type="submit">連結</button><button type="button" id="pin" hidden>加入全景</button><button type="button" id="save" hidden>收藏</button></form>
@@ -142,7 +156,7 @@ textarea{font:inherit;background:#191c3a;color:inherit;border:1px solid #686d87;
 <footer><strong id="name">歷史資料</strong><div id="note" aria-live="polite"></div><button id="source">查看資料</button></footer>
 </main>
 <dialog><nav><strong id="heading"></strong><button onclick="this.closest('dialog').close()">關閉</button></nav><div id="list"></div></dialog>
-<dialog id="books"><nav><strong>選擇一本書</strong><button onclick="this.closest('dialog').close()">關閉</button><input id="findBook" type="search" placeholder="輸入書名或作者" aria-label="書名或作者"></nav><div id="bookList"></div></dialog>
+<dialog id="books"><nav><strong>選擇一本書</strong><button onclick="this.closest('dialog').close()">關閉</button><div id="multi" hidden><small>選 2 至 3 本有筆記的書，僅比較書籍筆記。</small><div id="chosen"></div><button id="example">範例三本</button><button id="begin">開始比較</button></div><input id="findBook" type="search" placeholder="輸入書名或作者" aria-label="書名或作者"></nav><div id="bookList"></div></dialog>
 <script src="./data.js"></script>
 <script src="./article-bodies.js"></script>
 <script src="./quote-bodies.js"></script>
@@ -191,6 +205,8 @@ function references(book){
 }
 const catalog=db.books.map(book=>({...book,related:references(book)}))
 function renderBooks(){
+ const many=!$('#multi').hidden
+ if(many)updateMany()
  const text=bookKey(bookField.value)
  const list=$('#bookList')
  list.replaceChildren()
@@ -203,6 +219,13 @@ function renderBooks(){
   info.textContent=[book.author,ARTICLE_BODIES[book.url]?.trim()?'有筆記':'尚無正文',book.related.length+' 筆關聯'].filter(Boolean).join(' · ')
   b.append(info)
   b.onclick=()=>{bookPicker.close();$('#includeRefs').checked=false;chooseBook(book)}
+  if(many){
+   const checked=draftBooks.includes(book)
+   b.disabled=!ARTICLE_BODIES[book.url]?.trim()||(!checked&&draftBooks.length>=3)
+   b.setAttribute('aria-pressed',checked)
+   if(checked)b.prepend('✓ ')
+   b.onclick=()=>{draftBooks=checked?draftBooks.filter(item=>item!==book):[...draftBooks,book];renderBooks()}
+  }
   list.append(b)
  }
  if(!list.childElementCount)list.textContent='找不到這本書，試試部分書名或作者。'
@@ -212,6 +235,154 @@ bookField.oninput=renderBooks
 $('#clearBook').onclick=()=>chooseBook(null)
 $('#includeRefs').onchange=()=>chooseBook(selectedBook,true)
 function unit(){return selectedBook?' 段':' 筆'}
+function bookParts(r){
+   const body=(r.type==='金句'?QUOTE_BODIES:ARTICLE_BODIES)[r.url]||''
+   const content=body.trim()||(r.type==='金句'?r.title:'')
+   const parts=content.split(/\n+/).flatMap(line=>line.length>320?line.split(/(?<=[。！？])/):[line])
+    .map(s=>s.replace(/https?:\/\/\S+/g,'').replace(/^[#*>\s-]+/,'').trim()).filter(Boolean)
+   return parts.map((text,i)=>({...r,text,part:i+1}))
+}
+const exampleBooks=['鑽石途徑(四)','唯識真義 （上冊）','個人實相的本質 -賽斯書（上）']
+ .map(title=>catalog.find(b=>b.title===title)).filter(b=>b&&ARTICLE_BODIES[b.url]?.trim())
+const shades=['#acc5b7','#c5afc6','#a9bdd4']
+let crossBooks=[],draftBooks=[],crossMode=false
+function el(parent,tag,text=''){
+ const node=document.createElement(tag);node.textContent=text;parent.append(node);return node
+}
+function pickMany(){
+ draftBooks=crossBooks.length?[...crossBooks]:selectedBook&&ARTICLE_BODIES[selectedBook.url]?.trim()?[selectedBook]:[]
+ bookField.value='';$('#multi').hidden=false;renderBooks();bookPicker.showModal()
+}
+function updateMany(){
+ const area=$('#chosen');area.replaceChildren()
+ draftBooks.forEach((b,i)=>{
+  const btn=el(area,'button',b.title+' ×')
+  btn.style.color=shades[i]
+  btn.onclick=()=>{draftBooks.splice(i,1);renderBooks()}
+ })
+ $('#begin').disabled=draftBooks.length<2
+}
+$('#example').onclick=()=>{draftBooks=[...exampleBooks];renderBooks()}
+$('#begin').onclick=()=>{bookPicker.close();startCross(draftBooks)}
+bookPicker.onclose=()=>{$('#multi').hidden=true}
+$('#changeSet').onclick=pickMany
+$('#cross').onclick=()=>{
+ if(crossMode){exitCross();return}
+ if(crossBooks.length)startCross(crossBooks)
+ else if(selectedBook||exampleBooks.length<3)pickMany()
+ else startCross(exampleBooks)
+}
+function exitCross(){
+ crossMode=false;document.body.classList.remove('cross')
+ $('#cross').textContent='跨書比較'
+ $('#source').textContent='統計方式'
+ $('#name').textContent=''
+ overview()
+}
+function startCross(books){
+ stopTime();stopGraph()
+ crossBooks=[...books];crossMode=true
+ document.body.classList.add('cross')
+ $('#cross').textContent='退出比較'
+ const legend=$('#crossLegend');legend.replaceChildren()
+ const sets=books.map((b,i)=>{
+  const parts=bookParts(documents.get(b.url))
+  const label=el(legend,'span',String.fromCharCode(65+i)+'　'+b.title+' · '+parts.length+' 段')
+  label.style.color=shades[i]
+  return parts
+ })
+ const entries=library.topics.map(t=>{
+  const rows=sets.map(parts=>parts.filter(r=>t.re.test(r.text)))
+  const members=rows.flatMap((rs,i)=>rs.length?[i]:[])
+  const hits=rows.flat()
+  const weight=rows.reduce((v,row,i)=>v+row.length/(sets[i].length||1),0)/books.length
+  return {...t,rows,members,hits,weight}
+ }).filter(t=>t.hits.length).sort((a,b)=>b.weight-a.weight)
+ const shared=entries.filter(t=>t.members.length===books.length)
+ const pairs=[],graphData=[],points=[]
+ const hubs=books.length===3?[[18,28],[82,28],[50,84]]:[[18,50],[82,50]]
+ function place(t,x,y,c){
+  const id=points.length;points.push(t)
+  graphData.push([t.name,x,y,c])
+  if(t.members)for(const j of t.members)pairs.push([j,id])
+ }
+ books.forEach((b,i)=>place({name:String.fromCharCode(65+i),hits:sets[i],book:i},...hubs[i],i))
+ const sharedSlots=books.length===3?[[50,36],[40,55],[60,55]]:[[50,32],[50,52],[50,72]]
+ shared.slice(0,3).forEach((t,i)=>place(t,...sharedSlots[i],3))
+ if(books.length===3){
+  for(const [key,x,y] of [['01',50,12],['02',20,65],['12',80,65]]){
+   const t=entries.find(e=>e.members.join('')===key)
+   if(t)place(t,x,y,3)
+  }
+ }
+ const outer=books.length===3?[[[12,10],[10,46]],[[88,10],[90,46]],[[29,92],[71,92]]]:[[[16,22],[16,78]],[[84,22],[84,78]]]
+ books.forEach((_,i)=>entries.filter(t=>t.members.length===1&&t.members[0]===i).slice(0,2).forEach((t,k)=>place(t,...outer[i][k],i)))
+ const maxWeight=Math.max(.001,...entries.map(t=>t.weight))
+ points.forEach(t=>{t.size=t.members?.length ? .23+.52*Math.sqrt(t.weight/maxWeight):1})
+ function readAcross(t){
+  const list=$('#list');list.replaceChildren()
+  $('#heading').textContent=t.name+' · 跨書對照'
+  const back=el(list,'button','← 所有主題');back.onclick=()=>matrix()
+  if(conceptGuide.has(t.name))el(list,'p',conceptGuide.get(t.name))
+  const beliefReading=[
+   ['防衛反應','鬆開信念與防衛，看看自己一直想保護什麼。'],
+   ['自我定位','在關係的衝突裡，發現自己從未質疑過的立場。'],
+   ['期待與知覺','觀察信念如何塑造期待，進而影響我們對現實的感受。']
+  ]
+  const grid=el(list,'div');grid.className='compare crossGrid'
+  books.forEach((book,i)=>{
+   const card=el(grid,'section'),rows=t.rows[i]
+   el(card,'strong',book.title).style.color=shades[i]
+   if(!rows.length){el(card,'p','收錄的筆記沒有命中這組詞。');return}
+   el(card,'p',rows.length+' / '+sets[i].length+' 段 · '+(100*rows.length/sets[i].length).toFixed(1)+'%')
+   const picker=el(card,'select');picker.setAttribute('aria-label',book.title+'的段落')
+   rows.forEach((r,k)=>picker.add(new Option('第 '+r.part+' 段 · '+r.text.slice(0,20),k)))
+   const excerpt=el(card,'p')
+   picker.onchange=()=>{
+    const text=rows[picker.selectedIndex].text,m=t.re.exec(text)
+    excerpt.replaceChildren(text.slice(0,m.index));el(excerpt,'mark',m[0]);excerpt.append(text.slice(m.index+m[0].length))
+   }
+   const guide=t.name==='信念'&&beliefReading[exampleBooks.indexOf(book)]
+   let best=guide?rows.findIndex(r=>r.text.includes(guide[0])):-1
+   if(best>=0){
+    const insight=document.createElement('p')
+    insight.textContent='閱讀整理 · '+guide[1]
+    card.insertBefore(insight,picker)
+   }else best=rows.findIndex(r=>r.text.length>=40&&r.text.length<220)
+   picker.selectedIndex=Math.max(0,best);picker.onchange()
+   const a=el(card,'a','閱讀原文 ↗');a.href=book.url;a.target='_blank';a.rel='noopener'
+  })
+  if(t.name==='信念'&&books.length===3&&books.every(b=>exampleBooks.includes(b)))el(list,'p','一起想想　當我覺得對方不尊重我，我原先期待他怎麼做？衝突讓我看見哪個信念？如果先放下防衛，我還能聽到什麼？')
+  el(list,'small','比對用詞　'+t.words.join('、')+'。百分比按各書筆記段落數計算。')
+  reveal()
+ }
+ function reveal(){if(!modal.open)modal.showModal();modal.scrollTop=0}
+ function matrix(book){
+  const list=$('#list');list.replaceChildren()
+  $('#heading').textContent=book==null?'跨書主題表':books[book].title
+  for(const label of legend.children)list.append(label.cloneNode(true),document.createElement('br'))
+  el(list,'small','依 A、B、C 的順序顯示各書命中段數。點主題並排閱讀。'.replace('A、B、C',books.length===2?'A、B':'A、B、C'))
+  const sorted=book==null?[...entries].sort((a,b)=>b.members.length-a.members.length):entries.filter(t=>t.rows[book].length).sort((a,b)=>b.rows[book].length-a.rows[book].length)
+  for(const t of sorted){
+   const button=el(list,'button',t.name+'　'+t.rows.map((r,i)=>String.fromCharCode(65+i)+' '+r.length).join('　'))
+   button.className='rank';button.onclick=()=>readAcross(t)
+  }
+  if(!sorted.length)el(list,'p','筆記中未找到預設主題。')
+  reveal()
+ }
+ $('#source').textContent='所有主題';$('#source').onclick=()=>matrix()
+ $('#crossTable').onclick=()=>matrix()
+ $('#name').textContent=shared.length+' 個共同主題'
+ const note=$('#note');note.replaceChildren()
+ for(const t of shared.slice(0,5)){
+  const b=el(note,'button',t.name);b.onclick=()=>readAcross(t)
+ }
+ if(!shared.length)note.textContent='沒有所有書都提到的主題，可查看各書分布。'
+ svg.replaceChildren();$('#emptyTime').hidden=true;$('#pause').disabled=false
+ visible=points
+ stopGraph=graph(graphData,pairs,-1,false,i=>points[i].members?readAcross(points[i]):matrix(points[i].book))
+}
+
 function chooseBook(book,keep=false){
  stopTime()
  selectedBook=book
@@ -230,11 +401,7 @@ function chooseBook(book,keep=false){
   const sources=[documents.get(book.url),...($('#includeRefs').checked?book.related:[])].filter(Boolean)
   const records=[]
   for(const r of sources){
-   const body=(r.type==='金句'?QUOTE_BODIES:ARTICLE_BODIES)[r.url]||''
-   const content=body.trim()||(r.type==='金句'?r.title:'')
-   const parts=content.split(/\n+/).flatMap(line=>line.length>320?line.split(/(?<=[。！？])/):[line])
-    .map(s=>s.replace(/https?:\/\/\S+/g,'').replace(/^[#*>\s-]+/,'').trim()).filter(Boolean)
-   parts.forEach((text,i)=>records.push({...r,text,part:i+1}))
+   records.push(...bookParts(r))
   }
   historyData={records,topics:library.topics.map(t=>({...t,hits:records.filter(r=>t.re.test(r.text))}))}
   $('#bookCount').textContent=records.length?'共 '+records.length+' 段 · 每段每個主題計一次，連線表示同段出現。':'尚無可分析的筆記正文。'
@@ -324,7 +491,7 @@ function setClock(on){
  overview()
 }
 $('#timeline').onclick=()=>setClock(clockPanel.hidden)
-$('#reset').onclick=()=>{stopTime();clockPanel.hidden=true;$('#timeline').setAttribute('aria-pressed','false');search('')}
+$('#reset').onclick=()=>{if(crossMode){exitCross();return}stopTime();clockPanel.hidden=true;$('#timeline').setAttribute('aria-pressed','false');search('')}
 slider.oninput=$('#unknown').onchange=()=>{stopTime();overview()}
 play.onclick=()=>{
  if(timer){stopTime();return}
@@ -663,7 +830,7 @@ filter.onchange=()=>{
  overview()
 }
 let paused=matchMedia('(prefers-reduced-motion: reduce)').matches
-function graph(data,pairs,initial,searching=false){
+function graph(data,pairs,initial,searching=false,inspect=null){
 const make=(tag,attrs={},parent=svg)=>{
  const el=document.createElementNS(svg.namespaceURI,tag)
  for(const key in attrs)el.setAttribute(key,attrs[key])
@@ -733,6 +900,7 @@ const nodes=data.map(([name,x,y,c,idea],i)=>{
 })
 const adjacent=(a,b)=>pairs.some(([i,j])=>i===a&&j===b||j===a&&i===b)
 function select(i){
+ if(inspect){if(i>=0)inspect(i);else layout();return}
  if(searching&&i>0){openSummary(visible[i]);return}
  if(searching&&i<0)i=0
  active=i
@@ -768,7 +936,7 @@ function layout(){
  const near=active<0?[]:links[active].filter(v=>adjacent(active,v.j)).slice(0,6).map(v=>nodes[v.j])
  nodes.forEach((n,i)=>{
   const center=i===active,k=near.indexOf(n),dim=active!==-1&&!center&&k<0
-  const ratio=visible[i].hits.length/(clockPanel.hidden||searching||$('#unknown').checked?visible[0].hits.length:Math.max(maxDated,visible[0].hits.length))
+  const ratio=inspect?visible[i].size:visible[i].hits.length/(clockPanel.hidden||searching||$('#unknown').checked?visible[0].hits.length:Math.max(maxDated,visible[0].hits.length))
   const r=dim?base*.54:center?base*1.85:Math.max(n.name.length>3?23:20,base*(.48+(searching?1:1.44)*ratio))
   n.r=r
   n.tx=w*(portrait?n.y0:n.x0)/100;n.ty=h*(portrait?n.x0:n.y0)/100
@@ -780,14 +948,14 @@ function layout(){
   n.radius=r;n.dx=0;n.dy=0
   n.X=2*n.tx/w-1;n.Y=2*n.ty/h-1
   n.Z=center?0:Math.sin(1.9*i+.3)*.67
-  if(i>=slots.length&&k<0&&!center){
+  if(!inspect&&i>=slots.length&&k<0&&!center){
    n.X=.86*Math.cos(i*2.4);n.Y=.86*Math.sin(i*2.4)
   }
   n.halo.setAttribute('r',r*1.85)
   n.orbitRing.setAttribute('rx',r*1.36);n.orbitRing.setAttribute('ry',r*.33)
-  n.orbitRing.style.display=center||i===0||pinned.includes(n.name)?'':'none'
+  n.orbitRing.style.display=center||(inspect?visible[i].book!=null:i===0||pinned.includes(n.name))?'':'none'
   n.x??=n.tx;n.y??=n.ty
-  const older=!clockPanel.hidden&&!$('#unknown').checked&&active<0&&!visible[i].hits.some(r=>r.date?.startsWith(years[slider.value]))
+  const older=!inspect&&!clockPanel.hidden&&!$('#unknown').checked&&active<0&&!visible[i].hits.some(r=>r.date?.startsWith(years[slider.value]))
   n.group.style.opacity=dim?.25:older?.62:1
   n.group.setAttribute('aria-pressed',center)
   n.ball.setAttribute('r',r);n.ring.setAttribute('r',r+(center?8:4))
@@ -847,11 +1015,12 @@ function draw(now){
 function motion(){$('#pause').textContent=paused?'旋轉':'暫停';wake()}
 $('#pause').onclick=()=>{paused=!paused;motion()}
 
-document.onkeydown=e=>{if(e.key==='Escape'&&!bookPicker.open&&!modal.open&&e.target!==field)search('')}
+document.onkeydown=e=>{if(e.key==='Escape'&&!bookPicker.open&&!modal.open&&e.target!==field){if(crossMode)exitCross();else search('')}}
 const observer=new ResizeObserver(layout)
 observer.observe(svg)
 select(initial);motion()
 return ()=>{observer.disconnect();cancelAnimationFrame(frame)}
 }
 overview()
+if(location.hash==='#compare'&&exampleBooks.length===3)startCross(exampleBooks)
 </script></html>

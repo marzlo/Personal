@@ -7,13 +7,25 @@
 </style>
 <main>
 <header><a href="https://marzlo.github.io/Personal/">← 拾頁</a><span>情緒的能量</span><a href="./stars.html">思想星系 ↗</a></header>
-<article><section aria-live="polite"><small id="label"></small><h1></h1><em></em></section><div id="art" aria-hidden="true"></div></article>
+<article><section aria-live="polite"><small id="label"></small><h1></h1><em></em><p id="meaning" hidden>讓當下的感受、過去的經驗和此刻的需要放在一起，我就有機會看見，除了逃開或反擊，還能怎麼做。</p></section><div id="art" aria-hidden="true"></div></article>
 <footer><button id="open">與過去對話 ↗</button><nav><button id="prev" aria-label="上一頁">←</button><span id="num"></span><button id="next" aria-label="下一頁">→</button></nav></footer>
 </main>
 <dialog><nav><strong>與過去對話</strong><button id="close">關閉</button></nav>
-<h2>那時讀到的話</h2><small>2024.07.13　李如心《唯識真義（上冊）》</small>
+<section id="previous"><h2>那時讀到的話</h2><small>2024.07.13　李如心《唯識真義（上冊）》</small>
 <p>「……以為我的頭腦裡的想法、經驗、記憶、情緒就是我……」</p>
 <a href="https://pickle-trail-279.notion.site/3902665ad10d4774a7caed306ec35e64" target="_blank" rel="noopener">回看第 72 頁摘錄 ↗</a>
+</section>
+<section id="orderNotes" hidden>
+<h2>手寫裡的兩句話</h2>
+<p>「建立內在秩序，架構二」<br>「完整地感受並巧妙加以處理」</p>
+<h2>再讀過去的筆記</h2>
+<a href="https://pickle-trail-279.notion.site/4151c7f3357e80ae8dc4ec8ef3b9470d" target="_blank" rel="noopener">生命的自發性與內在秩序 ↗</a>
+<p>「生命的自發性並不是毫無章法的活動，而是在自由展現活力的同時，也蘊含著深刻的內在秩序。」</p>
+<a href="https://pickle-trail-279.notion.site/4111c7f3357e80ef932cc97e963f4c5c" target="_blank" rel="noopener">從精進與清淨到內在架構的建立 ↗</a>
+<p>在這篇筆記裡，架構一幫助我分析、釐清眼前的事。架構二讓過往的經驗與理解慢慢整合，到了需要的時刻，就能自然地用出來。</p>
+<h2>放回一次對話裡</h2>
+<p>對方提高音量時，我胸口一緊，很想反駁。我能感覺到害怕，也記得自己想把話說清楚。這時，我可以說：「我想聽懂你的意思，我們可以慢一點說嗎？」</p>
+</section>
 <h2>今天再讀</h2><p id="prompt"></p><div id="history"></div>
 <form><select aria-label="與舊摘錄的關係"><option>呼應</option><option>延伸</option><option>反思</option><option>融合</option></select>
 <textarea required rows="3" aria-label="我的想法" placeholder="再讀這句話，我想到……"></textarea>
@@ -29,16 +41,28 @@ const pages=[
 ['手寫拾記　／　感受','情緒的能量','這股力量來了，我怎麼用它？',lake,'當我說「我很害怕」，我把自己看成了什麼樣的人？'],
 ['解讀　／　濾鏡','同一股情緒，<br>我怎麼看它？','先別急著分好壞。',circle(195,216,140,'#e4d4ba')+circle(405,216,140,'#82aaa599')+circle(300,216,20)+word(140,225,'負面')+word(460,225,'正面')+word(300,400,'原來的感受'),'先放下「我太膽小了」這句評語，我還感覺到什麼？'],
 ['辨認　／　靈性逃避','我說放下了，<br>還感覺得到嗎？','有時候，我只是切斷了連結。',word(88,220,'恐懼')+path('M130 211 Q190 211 240 110 H286 M326 110 H438')+path('M130 211 Q190 211 240 315 C280 362 307 263 350 315 T438 315',red,3)+word(502,119,'麻痺')+word(502,324,'感受')+word(307,73,'切斷')+word(307,394,'保持連結'),'「我不等於恐懼」和「我不想再感到恐懼」，對我來說差在哪裡？'],
-['練習　／　回應','先讓自己<br>完整地感受','然後，再決定怎麼回應。',repeat(13,i=>path(`M10 ${210+i*6} C130 ${210+i*6} 145 ${-170+i*22} 275 ${196+i*6} S445 ${165+i*6} 586 ${218+i*6}`,i===6?red:'#8caaa0',i===6?4:1.5))+word(145,65,'感受')+word(350,383,'停一下')+word(516,166,'回應'),'上一次感到害怕時，我做了什麼？如果多停一會兒，我還能怎麼做？'],
+['面對恐懼　／　架構二','建立內在秩序','害怕的時候，我還能看見什麼？',
+ repeat(3,i=>path(`M${[105,300,495][i]} 104 Q${[105,300,495][i]} 180 300 238`,['#b96850','#588176','#84968c'][i],2))+
+ word(105,66,'當下的感受')+word(300,66,'過去的經驗')+word(495,66,'此刻的需要')+
+ circle(105,101,6,red)+circle(300,101,6,ink)+circle(495,101,6,ink)+
+ path('M300 234 V356',ink)+circle(300,240,81,'#e2ebe2')+circle(300,240,65,'#c7dbce')+word(300,248,'架構二')+
+ circle(300,356,6)+word(300,401,'看見整體，再回應'),
+ '上一次恐懼升起時，我感受到了什麼？過去哪一段經驗，能幫我看清此刻真正的需要？'],
+['練習　／　回應','完整地感受，<br>巧妙地處理','我可以害怕，也可以選擇怎麼回應。',repeat(13,i=>path(`M10 ${210+i*6} C130 ${210+i*6} 145 ${-170+i*22} 275 ${196+i*6} S445 ${165+i*6} 586 ${218+i*6}`,i===6?red:'#8caaa0',i===6?4:1.5))+word(145,38,'感受')+word(350,383,'停一下')+word(516,166,'回應'),'上一次感到害怕時，我做了什麼？如果多停一會兒，我還能怎麼做？'],
 ['留給未來的我','下一次平靜下來，<br>我想問自己……','我接納了它，還是感覺不到了？',repeat(7,i=>`<ellipse cx="300" cy="260" rx="${35+i*39}" ry="${9+i*12}" fill="none" stroke="#7d9e94" stroke-width="2" opacity="${1-i*.11}"/>`)+circle(300,159,17),'哪一次經驗，讓我開始分得清接納和麻痺？']]
 let i=0,start
-const dialog=$('dialog'),key=()=> 'shiye.reflection.emotion.v1.'+i
+// Keep the original five storage keys when inserting the new fourth page.
+const ids=['0','1','2','order','3','4']
+const dialog=$('dialog'),key=()=> 'shiye.reflection.emotion.v1.'+ids[i]
 function draw(n){
- i=Math.max(0,Math.min(4,n))
+ i=Math.max(0,Math.min(pages.length-1,n))
  const [a,b,c,d,e]=pages[i]
  $('#label').textContent=a;$('h1').innerHTML=b;$('em').textContent=c
  $('#art').innerHTML='<svg viewBox="0 0 600 440">'+d+'</svg>'
- $('#num').textContent='0'+(i+1)+' / 05';$('#prev').disabled=!i;$('#next').disabled=i===4
+ $('#num').textContent='0'+(i+1)+' / '+String(pages.length).padStart(2,'0');$('#prev').disabled=!i;$('#next').disabled=i===pages.length-1
+ $('#meaning').hidden=ids[i]!=='order'
+ $('#orderNotes').hidden=!['order','3'].includes(ids[i])
+ $('#previous').hidden=ids[i]==='order'
  $('#prompt').textContent=e
 }
 function read(){return JSON.parse(localStorage.getItem(key())||'[]')}
@@ -48,7 +72,7 @@ function show(){
  const p=document.createElement('p');p.textContent=item;$('#history').append(p)
  }}catch{$('#status').textContent='無法讀取本機紀錄。'}
 }
-$('#open').onclick=()=>{show();dialog.showModal()}
+$('#open').onclick=()=>{show();dialog.showModal();dialog.scrollTop=0}
 $('#close').onclick=()=>dialog.close()
 $('form').onsubmit=e=>{
  e.preventDefault();const t=$('textarea');if(!t.value.trim())return
@@ -62,5 +86,5 @@ $('#prev').onclick=()=>draw(i-1);$('#next').onclick=()=>draw(i+1)
 document.onkeydown=e=>{if(!dialog.open&&['ArrowLeft','ArrowRight'].includes(e.key))draw(i+(e.key==='ArrowLeft'?-1:1))}
 $('article').ontouchstart=e=>start=e.touches[0].clientX
 $('article').ontouchend=e=>{const dx=start-e.changedTouches[0].clientX;if(Math.abs(dx)>55)draw(i+Math.sign(dx))}
-draw(0)
+draw(location.hash==="#order"?ids.indexOf("order"):0)
 </script></html>

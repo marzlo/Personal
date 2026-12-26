@@ -86,14 +86,40 @@ dialog::backdrop{background:#101333a8}
 #lookup input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #edcea9;outline-offset:2px}
 g:focus-visible .ring{stroke:white}
 @media(max-width:680px){#lookup button{padding:8px}#lookup input{flex-basis:100px;padding:8px}#sky{min-height:500px}}
+
+#views,#clock{margin:8px 4% 0}
+#views{gap:8px;flex-wrap:wrap}
+#views button[aria-pressed=true]{background:#c6d2c7;color:#191c3a}
+#clock{padding:12px;background:#292c4c;border-radius:15px}
+#clock div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#clock label{font-size:14px;margin-left:auto}
+#year{width:100px;flex:1;accent-color:#c6d2c7;min-height:34px}
+#list:has(.compare){padding:3px}
+dialog:has(.compare){width:min(820px,94vw)}
+.compare{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));margin:16px 0}
+.compare section{min-width:0;padding:12px;background:#191c3a;border-radius:12px}
+.compare select,textarea{display:block;width:100%;margin:10px 0}
+textarea{font:inherit;background:#191c3a;color:inherit;border:1px solid #686d87;border-radius:10px;padding:8px;box-sizing:border-box}
+.compare h3{font-size:16px;color:#f4d6aa;margin:6px 0}
+#list details{margin:12px 0;cursor:pointer}
+#list details button{display:inline-block!important;margin-right:8px}
+#views small{flex:1;min-width:110px}
+#emptyTime:not([hidden]){z-index:1;position:absolute;inset:20% 7%;text-align:center;color:#dcd4eb;overflow-wrap:anywhere}
+#emptyTime button{display:block;margin:14px auto}
 </style>
 <main>
-<header><a href="./index.html">← 拾頁</a><h1>思想星系</h1><nav><button id="pause">暫停</button><button id="reset">全景</button></nav></header>
+<header><a href="./index.html">← 拾頁</a><h1>思想星系</h1><nav><button id="pause">暫停</button></nav></header>
+<nav id="views" aria-label="觀看方式"><button id="reset">全景</button><button id="timeline" aria-pressed="false">時光</button><button id="talk">對話</button><small id="hint"></small></nav>
+<section id="clock" hidden>
+<div><strong id="stamp"></strong><label><input type="checkbox" id="unknown"><span id="missing"></span></label></div>
+<div><button id="play">▶ 播放</button><small id="startYear"></small><input id="year" type="range" min="0" step="1" aria-label="累積截止年份"><small id="endYear"></small></div>
+<small>累計至所選年份。書籍依更新日，Podcast、金句依建立日。當年沒有新增紀錄的全景球會淡出，未標日期的紀錄另列。</small>
+</section>
 <div id="tools"><select aria-label="資料來源" id="filter"></select><small id="legend">正在讀取歷史資料…</small><a href="./emotion-stars.html">情緒小圖 ↗</a><button id="rank">主題排行</button></div>
 <form id="lookup"><input type="search" id="keyword" required maxlength="40" autocomplete="off" aria-label="搜尋歷史資料" placeholder="輸入關鍵字，例如：價值完成"><button type="submit">連結</button><button type="button" id="pin" hidden>加入全景</button><button type="button" id="save" hidden>收藏</button></form>
 <div id="saved"></div><small id="message" role="status"></small>
 <section id="brief" aria-live="polite" hidden></section>
-<div id="sky"><svg aria-label="依歷史資料出現筆數排列的主題關聯圖" text-anchor="middle"></svg></div>
+<div id="sky"><div id="emptyTime" hidden></div><svg aria-label="依歷史資料出現筆數排列的主題關聯圖" text-anchor="middle"></svg></div>
 <footer><strong id="name">歷史資料</strong><div id="note" aria-live="polite"></div><button id="source">查看資料</button></footer>
 </main>
 <dialog><nav><strong id="heading"></strong><button onclick="this.closest('dialog').close()">關閉</button></nav><div id="list"></div></dialog>
@@ -147,6 +173,7 @@ try{
 }catch{}
 function literal(word){return new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i')}
 function pinWord(word){
+ clockPanel.hidden=true;$('#timeline').setAttribute('aria-pressed','false')
  const remove=pinned.includes(word)
  const next=remove?pinned.filter(t=>t!==word):[word,...pinned]
  try{localStorage.setItem(pinKey,JSON.stringify(next))}
@@ -176,7 +203,143 @@ save.onclick=()=>{
   if(message.textContent.includes('找不到'))pin.hidden=!pinned.includes(query);else message.textContent=saved.includes(query)?'已收藏在此瀏覽器。':'已取消收藏。'
  }catch{message.textContent='無法寫入此瀏覽器，仍可搜尋。'}
 }
+const years=[...new Set(historyData.records.filter(r=>r.date).map(r=>r.date.slice(0,4)))].sort()
+const slider=$('#year'),play=$('#play'),clockPanel=$('#clock')
+slider.max=years.length-1
+slider.value=slider.max
+$('#startYear').textContent=years[0]
+$('#endYear').textContent=years.at(-1)
+let timer=null,currentTopic=null
+function stopTime(){
+ clearInterval(timer);timer=null;play.textContent='▶ 播放'
+}
+function inSource(r){return !filter.value||r.type===filter.value}
+function inPeriod(r){
+ if(clockPanel.hidden)return true
+ if($('#unknown').checked)return !r.date
+ return !!r.date&&r.date.slice(0,4)<=years[slider.value]
+}
+function clockState(){
+ const unknown=$('#unknown').checked
+ slider.disabled=play.disabled=unknown
+ const text=unknown?'日期未明':'截至 '+years[slider.value]+' 年'
+ slider.setAttribute('aria-valuetext',text)
+ const added=historyData.records.filter(r=>inSource(r)&&r.date?.startsWith(years[slider.value])).length
+ $('#stamp').textContent=text+' · '+total+' 筆'+(unknown?'':'（當年 '+added+' 筆）')
+ const missing=historyData.records.filter(r=>inSource(r)&&!r.date).length
+ $('#missing').textContent='日期未明（'+missing+'）'
+}
+function setClock(on){
+ stopTime()
+ clockPanel.hidden=!on
+ $('#timeline').setAttribute('aria-pressed',on)
+ if(on)$('#unknown').checked=filter.value==='手寫'
+ overview()
+}
+$('#timeline').onclick=()=>setClock(clockPanel.hidden)
+$('#reset').onclick=()=>{stopTime();clockPanel.hidden=true;$('#timeline').setAttribute('aria-pressed','false');search('')}
+slider.oninput=$('#unknown').onchange=()=>{stopTime();overview()}
+play.onclick=()=>{
+ if(timer){stopTime();return}
+ if(slider.value===slider.max)slider.value=0
+ overview()
+ play.textContent='Ⅱ 停止'
+ timer=setInterval(()=>{
+  slider.stepUp();overview()
+  if(slider.value===slider.max)stopTime()
+ },2300)
+}
+function compare(topic){
+ stopTime()
+ if(!topic)return
+ const list=$('#list')
+ list.replaceChildren()
+ $('#heading').textContent='思考軌跡 · '+(topic.within?topic.within+' × ':'')+topic.name
+ const add=(parent,tag,text='')=>{
+  const el=document.createElement(tag);el.textContent=text;parent.append(el);return el
+ }
+ const ordered=topic.hits.filter(r=>r.date).sort((a,b)=>a.date.localeCompare(b.date))
+ const undated=topic.hits.filter(r=>!r.date)
+ add(list,'p',ordered.length+' 筆有日期，'+undated.length+' 筆日期未明。'+(clockPanel.hidden||$('#unknown').checked?'':'截至 '+years[slider.value]+' 年。'))
+ add(list,'small','書籍用更新日，Podcast 和金句用建立日。日期無法代表第一次閱讀或產生想法的時間。')
+ const grid=add(list,'div');grid.className='compare'
+ const picks=[]
+ function card(index,title){
+  const section=add(grid,'section')
+  add(section,'strong',title)
+  const choose=add(section,'select')
+  choose.setAttribute('aria-label',title)
+  ordered.forEach((r,i)=>choose.add(new Option(r.date+' · '+r.type+' · '+r.title.slice(0,24),i)))
+  choose.selectedIndex=index
+  const body=add(section,'div')
+  function render(){
+   body.replaceChildren()
+   const r=ordered[choose.selectedIndex]
+   add(body,'small',r.type+' · '+r.status+' '+r.date)
+   add(body,'h3',r.title.slice(0,90))
+   const m=topic.re.exec(r.text),a=m.index,b=a+m[0].length
+   const excerpt=add(body,'p',(a>55?'…':'')+r.text.slice(Math.max(0,a-55),a))
+   add(excerpt,'mark',m[0])
+   excerpt.append(r.text.slice(b,b+95)+(r.text.length>b+95?'…':''))
+   const link=add(body,'a','閱讀原文 ↗')
+   link.href=r.url;link.target='_blank';link.rel='noopener'
+  }
+  choose.onchange=render;render();picks.push(choose)
+ }
+ if(ordered.length){
+  card(0,ordered.length===1?'唯一有日期的紀錄':'早期紀錄')
+  if(ordered.length>1)card(ordered.length-1,'近期紀錄')
+ }else add(list,'p','目前沒有可排序的紀錄，仍可回看原文。')
+ if(undated.length){
+  const button=add(list,'button','閱讀日期未明的 '+undated.length+' 筆')
+  button.onclick=()=>openList({...topic,hits:undated})
+ }
+ const trail=add(list,'details');trail.hidden=!ordered.length
+ add(trail,'summary','按年查看全部紀錄（'+ordered.length+'）')
+ for(const year of years){
+  const hits=ordered.filter(r=>r.date.startsWith(year))
+  if(!hits.length)continue
+  const b=add(trail,'button',year+' 年 · '+hits.length+' 筆')
+  b.onclick=()=>openList({...topic,hits})
+ }
+ const key='shiye.stars.thoughts.v1.'+JSON.stringify([topic.within||'',topic.name])
+ const notes=add(list,'div')
+ let entries=[]
+ const display=()=>{
+  notes.replaceChildren()
+  for(const entry of entries){
+   add(notes,'small',entry.date+' · '+entry.sources)
+   add(notes,'blockquote',entry.text)
+  }
+ }
+ add(list,'p','今天再讀，哪一句讓我有了不同的想法？')
+ const input=add(list,'textarea')
+ input.placeholder='留下此刻的理解…';input.rows=3;input.setAttribute('aria-label','此刻的理解')
+ const saveNote=add(list,'button','儲存想法')
+ const status=add(list,'small','只儲存在這個瀏覽器。')
+ status.setAttribute('role','status')
+ try{
+  entries=JSON.parse(localStorage.getItem(key)||'[]')
+  if(!Array.isArray(entries))throw Error()
+  display()
+ }catch{saveNote.disabled=true;status.textContent='無法讀取本機紀錄。'}
+ saveNote.onclick=()=>{
+  if(!input.value.trim()){input.focus();return}
+  const next=[...entries,{date:new Date().toLocaleDateString('zh-TW'),sources:picks.map(el=>el.selectedOptions[0].text).join(' ／ '),text:input.value.trim()}]
+  try{
+   localStorage.setItem(key,JSON.stringify(next));entries=next;display();input.value='';status.textContent='已儲存在此瀏覽器。'
+  }catch{status.textContent='儲存失敗，請先複製文字。'}
+ }
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
+}
+$('#talk').onclick=()=>{
+ const topic=currentTopic||visible[0]
+ if(topic)compare(topic)
+}
+
 function search(word){
+ stopTime()
  query=word.trim().replace(/\s+/g,' ')
  field.value=query;field.blur();overview()
 }
@@ -188,8 +351,12 @@ function overview(extra){
  chips()
  stopGraph()
  svg.replaceChildren()
- const matches=r=>!filter.value||r.type===filter.value
+ const empty=$('#emptyTime')
+ empty.hidden=true;empty.replaceChildren()
+ $('#pause').disabled=false
+ const matches=r=>inSource(r)&&inPeriod(r)
  total=historyData.records.filter(matches).length
+ clockState()
  ranking=historyData.topics.map(t=>({...t,hits:t.hits.filter(matches)}))
   .filter(t=>t.hits.length).sort((a,b)=>b.hits.length-a.hits.length)
  for(const name of pinned){
@@ -206,7 +373,7 @@ function overview(extra){
   const hits=historyData.records.filter(r=>matches(r)&&re.test(r.text))
   if(!hits.length){
    pin.hidden=!pinned.includes(query)
-   message.textContent='「'+query+'」在此範圍找不到完全相符的字詞。可試較短的詞、繁體字或切換來源。下方顯示原本的全景。'
+   message.textContent='「'+query+'」在此範圍找不到完全相符的字詞。可試較短的詞、繁體字或切換來源。'
    if(!saved.includes(query))save.hidden=true
   }else{
    const set=new Set(hits)
@@ -222,6 +389,28 @@ function overview(extra){
    stopGraph=graph(visible.map((t,i)=>[t.name,...slots[i%slots.length],t.c]),pairs,0,true)
    return
   }
+ }
+ if(!visible.length||query){
+  $('#pause').disabled=true
+  empty.hidden=false
+  empty.textContent='此範圍尚無符合的紀錄。'
+  if(!clockPanel.hidden&&!$('#unknown').checked){
+   const term=query?literal(query):null
+   const first=historyData.records.filter(r=>inSource(r)&&r.date&&(!term||term.test(r.text))).map(r=>r.date.slice(0,4)).sort()[0]
+   if(first&&first>years[slider.value]){
+    empty.textContent=(query?'「'+query+'」':'此來源')+'最早有日期的紀錄在 '+first+' 年。'
+    const jump=document.createElement('button')
+    jump.textContent='前往 '+first+' 年'
+    jump.onclick=()=>{stopTime();slider.value=years.indexOf(first);overview()}
+    empty.append(jump)
+   }
+  }
+  currentTopic=null;$('#brief').hidden=true;$('#talk').disabled=true
+  $('#hint').textContent='請切換年份、來源或關鍵字。'
+  $('#name').textContent='沒有相符紀錄';$('#note').replaceChildren()
+  $('#legend').textContent='目前範圍沒有符合的主題。'
+  $('#source').textContent='回到全景';$('#source').onclick=()=>$('#reset').click()
+  return
  }
  const data=visible.map((t,i)=>[t.name,...slots[i%slots.length],t.c])
  links=visible.map((t,i)=>{
@@ -282,18 +471,22 @@ function describe(topic,host,limit){
  if(!used.size)add('small','沒有合適的完整摘句，請展開原文核對。')
  const btn=add('button','查看原文（'+hits.length+'） →')
  btn.onclick=()=>openList(topic)
+ const talk=add('button','對話 · 思考軌跡')
+ talk.onclick=()=>compare(topic)
  if(host.id==='list'&&pinned.includes(topic.name)){
   const unpin=add('button','移出全景')
   unpin.onclick=()=>{modal.close();pinWord(topic.name)}
  }
 }
 function openSummary(topic){
+ stopTime()
  $('#heading').textContent='過去的連結'
  describe(topic,$('#list'),2)
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
 }
 function openList(topic){
+ stopTime()
  const list=$('#list')
  list.replaceChildren()
  const append=(tag,text,parent=list)=>{
@@ -327,7 +520,11 @@ function openList(topic){
  modal.scrollTop=0
 }
 $('#rank').onclick=()=>openList()
-filter.onchange=()=>overview()
+filter.onchange=()=>{
+ stopTime()
+ $('#unknown').checked=filter.value==='手寫'
+ overview()
+}
 let paused=matchMedia('(prefers-reduced-motion: reduce)').matches
 function graph(data,pairs,initial,searching=false){
 const make=(tag,attrs={},parent=svg)=>{
@@ -404,6 +601,9 @@ function select(i){
  active=i
  const n=nodes[i],note=$('#note'),source=$('#source')
  const topic=visible[i]
+ currentTopic=topic||visible[0]
+ $('#talk').disabled=false
+ $('#hint').textContent='對話主題 · '+currentTopic.name
  const brief=$('#brief')
  brief.hidden=!searching
  if(searching)describe(topic,brief,1)
@@ -416,7 +616,7 @@ function select(i){
   note.textContent=searching?'點外圈看兩個主題的關聯摘要。':'占這組資料的 '+(topic.hits.length/total*100).toFixed(1)+'%。與下列主題共同出現的筆數'
  }else note.textContent='點選主題查看摘要，或拖動球體調整位置。'
  const row=document.createElement('div');note.append(row)
- const related=n?links[i].filter(v=>adjacent(i,v.j)).slice(0,searching?6:4):[0,1,2].map(j=>({j,common:visible[j].hits.length}))
+ const related=n?links[i].filter(v=>adjacent(i,v.j)).slice(0,searching?6:4):visible.slice(0,3).map((_,j)=>({j,common:visible[j].hits.length}))
  related.forEach(({j,common})=>{
   const btn=document.createElement('button')
   btn.textContent=visible[j].name+' '+common;btn.onclick=()=>select(j);row.append(btn)
@@ -427,10 +627,11 @@ function select(i){
 function layout(){
  const w=svg.clientWidth,h=svg.clientHeight,portrait=w<h
  const scale=Math.min(1.4,Math.min(w,h)/600,Math.max(w,h)/910),base=Math.max(18,32*scale)
+ const maxDated=Math.max(1,...historyData.topics.map(t=>t.hits.filter(r=>r.date&&inSource(r)).length))
  const near=active<0?[]:links[active].filter(v=>adjacent(active,v.j)).slice(0,6).map(v=>nodes[v.j])
  nodes.forEach((n,i)=>{
   const center=i===active,k=near.indexOf(n),dim=active!==-1&&!center&&k<0
-  const ratio=visible[i].hits.length/visible[0].hits.length
+  const ratio=visible[i].hits.length/(clockPanel.hidden||searching||$('#unknown').checked?visible[0].hits.length:Math.max(maxDated,visible[0].hits.length))
   const r=dim?base*.54:center?base*1.85:Math.max(n.name.length>3?23:20,base*(.48+(searching?1:1.44)*ratio))
   n.r=r
   n.tx=w*(portrait?n.y0:n.x0)/100;n.ty=h*(portrait?n.x0:n.y0)/100
@@ -449,7 +650,8 @@ function layout(){
   n.orbitRing.setAttribute('rx',r*1.36);n.orbitRing.setAttribute('ry',r*.33)
   n.orbitRing.style.display=center||i===0||pinned.includes(n.name)?'':'none'
   n.x??=n.tx;n.y??=n.ty
-  n.group.style.opacity=dim?.25:1
+  const older=!clockPanel.hidden&&!$('#unknown').checked&&active<0&&!visible[i].hits.some(r=>r.date?.startsWith(years[slider.value]))
+  n.group.style.opacity=dim?.25:older?.62:1
   n.group.setAttribute('aria-pressed',center)
   n.ball.setAttribute('r',r);n.ring.setAttribute('r',r+(center?8:4))
   const font=Math.min(n.name.length>3?r*.42:24,Math.max(dim?7:n.name.length>3?10:13,r*(n.name.length>3?.4:.5)))
@@ -507,7 +709,7 @@ function draw(now){
 }
 function motion(){$('#pause').textContent=paused?'旋轉':'暫停';wake()}
 $('#pause').onclick=()=>{paused=!paused;motion()}
-$('#reset').onclick=()=>search('')
+
 document.onkeydown=e=>{if(e.key==='Escape'&&!modal.open&&e.target!==field)search('')}
 const observer=new ResizeObserver(layout)
 observer.observe(svg)

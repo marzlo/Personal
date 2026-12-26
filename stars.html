@@ -114,6 +114,16 @@ textarea{font:inherit;background:#191c3a;color:inherit;border:1px solid #686d87;
 #brief .contextLink,#list button.contextLink{display:inline-block;background:none;color:#c4dfcf;margin-right:8px}
 #brief button,#list button:not(.rank){display:inline-block;margin-right:8px}
 #brief,#list{line-height:1.75}
+
+#tools #pick{margin-left:0}#tools #rank{margin-left:auto}
+#bookScope{margin:10px 4%;padding:12px 16px;background:#292c4c;border-radius:14px}
+#bookTitle{display:block;font-size:18px;font-weight:600;color:#f4d6aa;overflow-wrap:anywhere}
+#bookScope label,#bookCount{display:block;font-size:14px;margin-top:6px}
+#clearBook{float:right}
+#findBook{box-sizing:border-box;background:#191c3a;color:inherit;border:1px solid #686d87;border-radius:20px;font:16px system-ui;width:100%;padding:10px 14px;margin:10px 0}
+#bookList small{display:block}
+#books nav{flex-wrap:wrap;gap:4px}
+#books nav input{flex-basis:100%}
 </style>
 <main>
 <header><a href="./index.html">← 拾頁</a><h1>思想星系</h1><nav><button id="pause">暫停</button></nav></header>
@@ -123,7 +133,8 @@ textarea{font:inherit;background:#191c3a;color:inherit;border:1px solid #686d87;
 <div><button id="play">▶ 播放</button><small id="startYear"></small><input id="year" type="range" min="0" step="1" aria-label="累積截止年份"><small id="endYear"></small></div>
 <small>累計至所選年份。書籍依更新日，Podcast、金句依建立日。當年沒有新增紀錄的全景球會淡出，未標日期的紀錄另列。</small>
 </section>
-<div id="tools"><select aria-label="資料來源" id="filter"></select><small id="legend">正在讀取歷史資料…</small><a href="./emotion-stars.html">情緒小圖 ↗</a><button id="rank">主題排行</button></div>
+<div id="tools"><button id="pick">選書</button><select aria-label="資料來源" id="filter"></select><small id="legend">正在讀取歷史資料…</small><a href="./emotion-stars.html">情緒小圖 ↗</a><button id="rank">主題排行</button></div>
+<section id="bookScope" hidden><button id="clearBook">取消篩選</button><a id="bookTitle" target="_blank" rel="noopener"></a><label><input id="includeRefs" type="checkbox"><span id="refCount"></span></label><small id="bookCount"></small></section>
 <form id="lookup"><input type="search" id="keyword" required maxlength="40" autocomplete="off" aria-label="搜尋歷史資料" placeholder="輸入關鍵字，例如：價值完成"><button type="submit">連結</button><button type="button" id="pin" hidden>加入全景</button><button type="button" id="save" hidden>收藏</button></form>
 <div id="saved"></div><small id="message" role="status"></small>
 <section id="brief" aria-live="polite" hidden></section>
@@ -131,6 +142,7 @@ textarea{font:inherit;background:#191c3a;color:inherit;border:1px solid #686d87;
 <footer><strong id="name">歷史資料</strong><div id="note" aria-live="polite"></div><button id="source">查看資料</button></footer>
 </main>
 <dialog><nav><strong id="heading"></strong><button onclick="this.closest('dialog').close()">關閉</button></nav><div id="list"></div></dialog>
+<dialog id="books"><nav><strong>選擇一本書</strong><button onclick="this.closest('dialog').close()">關閉</button><input id="findBook" type="search" placeholder="輸入書名或作者" aria-label="書名或作者"></nav><div id="bookList"></div></dialog>
 <script src="./data.js"></script>
 <script src="./article-bodies.js"></script>
 <script src="./quote-bodies.js"></script>
@@ -157,13 +169,79 @@ if(!window.DASHBOARD_DATA||!window.ARTICLE_BODIES||!window.QUOTE_BODIES||!window
  $('#legend').textContent='未能載入完整資料，請連線後重新整理。'
  throw Error('Missing history')
 }
-const historyData=buildHistory(DASHBOARD_DATA,ARTICLE_BODIES,QUOTE_BODIES,
+let historyData=buildHistory(DASHBOARD_DATA,ARTICLE_BODIES,QUOTE_BODIES,
  [...HANDWRITTEN_NOTES,...HANDWRITTEN_IMPORTS],id=>sync?.get(id)||legacy?.[id])
-const filter=$('#filter'),modal=$('dialog'),types=['書籍','Podcast','金句','手寫']
+const filter=$('#filter'),modal=$('dialog:not(#books)'),types=['書籍','Podcast','金句','手寫']
 for(const t of ['',...types]){
  const count=historyData.records.filter(r=>!t||r.type===t).length
  filter.add(new Option((t||'全部')+' · '+count,t))
 }
+const library=historyData
+const db=window.DASHBOARD_DATA
+const bookPicker=$('#books'),bookField=$('#findBook')
+let selectedBook=null
+const bookKey=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\s·・、，。:：()（）]/g,'')
+const documents=new Map(library.records.map(r=>[r.url,r]))
+function references(book){
+ const urls=new Set([...(book.quoteRefs||[]),...(book.podcastRefs||[])])
+ for(const item of [...db.quotes,...db.podcasts]){
+  if(item.bookRefs?.includes(book.url))urls.add(item.url)
+ }
+ return [...urls].map(url=>documents.get(url)).filter(r=>r&&['金句','Podcast'].includes(r.type))
+}
+const catalog=db.books.map(book=>({...book,related:references(book)}))
+function renderBooks(){
+ const text=bookKey(bookField.value)
+ const list=$('#bookList')
+ list.replaceChildren()
+ for(const book of catalog){
+  if(!bookKey(book.title+' '+book.author).includes(text))continue
+  const b=document.createElement('button')
+  b.className='rank'
+  b.textContent=book.title
+  const info=document.createElement('small')
+  info.textContent=[book.author,ARTICLE_BODIES[book.url]?.trim()?'有筆記':'尚無正文',book.related.length+' 筆關聯'].filter(Boolean).join(' · ')
+  b.append(info)
+  b.onclick=()=>{bookPicker.close();$('#includeRefs').checked=false;chooseBook(book)}
+  list.append(b)
+ }
+ if(!list.childElementCount)list.textContent='找不到這本書，試試部分書名或作者。'
+}
+$('#pick').onclick=()=>{bookField.value='';renderBooks();bookPicker.showModal();bookField.focus()}
+bookField.oninput=renderBooks
+$('#clearBook').onclick=()=>chooseBook(null)
+$('#includeRefs').onchange=()=>chooseBook(selectedBook,true)
+function unit(){return selectedBook?' 段':' 筆'}
+function chooseBook(book,keep=false){
+ stopTime()
+ selectedBook=book
+ filter.value=''
+ filter.hidden=!!book
+ $('#bookScope').hidden=!book
+ $('#pick').textContent=book?'換書':'選書'
+ $('#unknown').checked=false
+ if(!keep){clockPanel.hidden=true;$('#timeline').setAttribute('aria-pressed','false')}
+ if(!book)historyData=library
+ else{
+  $('#bookTitle').textContent=book.title
+  $('#bookTitle').href=book.url
+  $('#includeRefs').disabled=!book.related.length
+  $('#refCount').textContent='含關聯金句與 Podcast（'+book.related.length+' 筆）'
+  const sources=[documents.get(book.url),...($('#includeRefs').checked?book.related:[])].filter(Boolean)
+  const records=[]
+  for(const r of sources){
+   const body=(r.type==='金句'?QUOTE_BODIES:ARTICLE_BODIES)[r.url]||''
+   const content=body.trim()||(r.type==='金句'?r.title:'')
+   const parts=content.split(/\n+/).flatMap(line=>line.length>320?line.split(/(?<=[。！？])/):[line])
+    .map(s=>s.replace(/https?:\/\/\S+/g,'').replace(/^[#*>\s-]+/,'').trim()).filter(Boolean)
+   parts.forEach((text,i)=>records.push({...r,text,part:i+1}))
+  }
+  historyData={records,topics:library.topics.map(t=>({...t,hits:records.filter(r=>t.re.test(r.text))}))}
+  $('#bookCount').textContent=records.length?'共 '+records.length+' 段 · 每段每個主題計一次，連線表示同段出現。':'尚無可分析的筆記正文。'
+ }
+ overview()
+}
+
 const slots=[[49,46],[22,34],[78,35],[31,72],[68,73],[50,13],[10,68],[91,68],[21,12],[79,11],[49,85],[8,36],[92,35],[35,15]]
 let ranking,visible,links,total,stopGraph=()=>{}
 let query=''
@@ -234,7 +312,7 @@ function clockState(){
  const text=unknown?'日期未明':'截至 '+years[slider.value]+' 年'
  slider.setAttribute('aria-valuetext',text)
  const added=historyData.records.filter(r=>inSource(r)&&r.date?.startsWith(years[slider.value])).length
- $('#stamp').textContent=text+' · '+total+' 筆'+(unknown?'':'（當年 '+added+' 筆）')
+ $('#stamp').textContent=text+' · '+total+unit()+(unknown?'':'（當年 '+added+unit()+'）')
  const missing=historyData.records.filter(r=>inSource(r)&&!r.date).length
  $('#missing').textContent='日期未明（'+missing+'）'
 }
@@ -267,8 +345,9 @@ function compare(topic){
  const add=(parent,tag,text='')=>{
   const el=document.createElement(tag);el.textContent=text;parent.append(el);return el
  }
- const ordered=topic.hits.filter(r=>r.date).sort((a,b)=>a.date.localeCompare(b.date))
- const undated=topic.hits.filter(r=>!r.date)
+ const unique=[...new Map(topic.hits.map(r=>[r.url,r])).values()]
+ const ordered=unique.filter(r=>r.date).sort((a,b)=>a.date.localeCompare(b.date))
+ const undated=unique.filter(r=>!r.date)
  add(list,'p',ordered.length+' 筆有日期，'+undated.length+' 筆日期未明。'+(clockPanel.hidden||$('#unknown').checked?'':'截至 '+years[slider.value]+' 年。'))
  add(list,'small','書籍用更新日，Podcast 和金句用建立日。日期無法代表第一次閱讀或產生想法的時間。')
  const grid=add(list,'div');grid.className='compare'
@@ -311,7 +390,7 @@ function compare(topic){
   const b=add(trail,'button',year+' 年 · '+hits.length+' 筆')
   b.onclick=()=>openList({...topic,hits})
  }
- const key='shiye.stars.thoughts.v1.'+JSON.stringify([topic.within||'',topic.name])
+ const key='shiye.stars.thoughts.v1.'+JSON.stringify([topic.within||'',topic.name])+(selectedBook?'|'+selectedBook.url:'')
  const notes=add(list,'div')
  let entries=[]
  const display=()=>{
@@ -394,7 +473,7 @@ function overview(extra){
    const pairs=visible.slice(1).map((_,i)=>[0,i+1])
    links=visible.map((t,i)=>i?[{j:0,common:t.hits.length}]:
     visible.slice(1).map((v,k)=>({j:k+1,common:v.hits.length})))
-   $('#legend').textContent='精確比對「'+query+'」共 '+hits.length+' 筆。'+(neighbors.length?'外圈顯示共同出現最多的主題與筆數。':'沒有其他已知主題共同出現。')
+   $('#legend').textContent='精確比對「'+query+'」共 '+hits.length+unit()+'。'+(neighbors.length?'外圈顯示共同出現最多的主題與筆數。':'沒有其他已知主題共同出現。')
    stopGraph=graph(visible.map((t,i)=>[t.name,...slots[i%slots.length],t.c]),pairs,0,true)
    return
   }
@@ -402,7 +481,7 @@ function overview(extra){
  if(!visible.length||query){
   $('#pause').disabled=true
   empty.hidden=false
-  empty.textContent='此範圍尚無符合的紀錄。'
+  empty.textContent=selectedBook&&!historyData.records.length?'這本書尚無可分析的正文，請換書或取消篩選。':'此範圍尚無符合的紀錄。'
   if(!clockPanel.hidden&&!$('#unknown').checked){
    const term=query?literal(query):null
    const first=historyData.records.filter(r=>inSource(r)&&r.date&&(!term||term.test(r.text))).map(r=>r.date.slice(0,4)).sort()[0]
@@ -433,7 +512,7 @@ function overview(extra){
  links.forEach((row,i)=>row.slice(0,3).forEach(({j})=>{
   if(!pairs.some(([a,b])=>a===j&&b===i))pairs.push([i,j])
  }))
- $('#legend').textContent='拖曳星空旋轉，拖曳球體移動。球上數字為資料筆數。'
+ $('#legend').textContent=selectedBook?'球越大，提到這個主題的段落越多。':'拖曳星空旋轉，拖曳球體移動。球上數字為資料筆數。'
  stopGraph=graph(data,pairs,extra?visible.findIndex(t=>t.name===extra):-1)
 }
 
@@ -444,13 +523,14 @@ function describe(topic,host){
   el.textContent=text;host.append(el);return el
  }
  const {hits,name,within}=topic
+ if(selectedBook)add('small',selectedBook.title+' · '+hits.length+' 段'+($('#includeRefs').checked?'（含關聯資料）':''))
  const corpus=new Set(hits)
  const common=ranking.filter(t=>t.name!==name&&t.name!==within&&!t.words.includes(name)&&!t.words.includes(within))
   .map(t=>({name:t.name,count:t.hits.filter(r=>corpus.has(r)).length}))
   .filter(t=>t.count>=2).sort((a,b)=>b.count-a.count).slice(0,3)
  const label=within?'「'+within+'」與「'+name+'」':'「'+name+'」'
  const breakdown=types.map(t=>[t,hits.filter(r=>r.type===t).length]).filter(v=>v[1])
-  .map(([t,n])=>t+' '+n+' 筆').join('、')
+  .map(([t,n])=>t+' '+n+unit()).join('、')
  // Interpretations are labeled separately from counts and source material.
  const main=within||name
  const definition=conceptGuide.get(main)
@@ -504,9 +584,9 @@ function describe(topic,host){
   if(context.length){
    section('反覆出現的脈絡')
    const strands=context.slice(0,2)
-   add('p','在提到'+label+'的句子裡，也常談到'+strands.map(t=>'「'+t.name+'」（'+t.records.length+' 筆）').join('和')+'。')
+   add('p','在提到'+label+'的句子裡，也常談到'+strands.map(t=>'「'+t.name+'」（'+t.records.length+unit()+'）').join('和')+'。')
    for(const t of strands){
-    const b=add('button','讀「'+t.name+'」相關段落 · '+t.records.length+' 筆')
+    const b=add('button','讀「'+t.name+'」相關段落 · '+t.records.length+unit())
     b.className='contextLink'
     b.onclick=()=>openList({...topic,hits:t.records,context:t.name,parent:topic})
    }
@@ -516,9 +596,9 @@ function describe(topic,host){
  }
  const stats=add('details','')
  const head=document.createElement('summary')
- head.textContent='資料分布與關聯 · '+hits.length+' 筆';stats.append(head)
+ head.textContent='資料分布與關聯 · '+hits.length+unit();stats.append(head)
  const detail=document.createElement('p')
- detail.textContent=breakdown+(common.length?'。同篇常見主題包括'+common.map(t=>t.name+'（'+t.count+' 筆）').join('、')+'。':'')
+ detail.textContent=breakdown+(common.length?(selectedBook?'。同段常見主題包括':'。同篇常見主題包括')+common.map(t=>t.name+'（'+t.count+unit()+'）').join('、')+'。':'')
  stats.append(detail)
  const btn=add('button','查看原文（'+hits.length+'） →')
  btn.onclick=()=>openList(topic)
@@ -543,12 +623,12 @@ function openList(topic){
  const append=(tag,text,parent=list)=>{
   const e=document.createElement(tag);e.textContent=text;parent.append(e);return e
  }
- $('#heading').textContent=topic?topic.name+' · '+topic.hits.length+' 筆':(filter.value||'全部')+'主題排行'
+ $('#heading').textContent=topic?topic.name+' · '+topic.hits.length+unit():(filter.value||'全部')+'主題排行'
  if(!topic){
-  append('p','比對標題與正文中的關鍵字。全景顯示前 14 名和你加入的詞，點一列也能探索較少出現的主題。')
+  append('p',selectedBook?'依所選筆記的段落計算，每個主題每段只計一次。':'比對標題與正文中的關鍵字。全景顯示前 14 名和你加入的詞，點一列也能探索較少出現的主題。')
   append('small','灰綠代表心理與感受，霧紫代表生命與靈性，灰藍代表生活與社會，金色光環標示自訂詞。連線依兩個主題共同出現的筆數占兩者聯集的比例，聚焦時最多顯示六個鄰近主題。全景中每個主題選前三條，再合併重複連線。')
   ranking.forEach((t,i)=>{
-   const b=append('button',(i+1)+'　'+t.name+'　'+t.hits.length+' 筆　›')
+   const b=append('button',(i+1)+'　'+t.name+'　'+t.hits.length+unit()+'　›')
    b.className='rank';b.onclick=()=>{modal.close();overview(t.name)}
   })
  }else{
@@ -557,17 +637,18 @@ function openList(topic){
   if(topic.context)append('p','同句脈絡 · '+topic.context)
   if(topic.within)append('p','只列出同時含有「'+topic.within+'」的資料。')
   append('p','比對用詞　'+topic.words.join('、'))
-  append('small',types.map(t=>t+' '+topic.hits.filter(r=>r.type===t).length).join('　'))
-  append('p','手寫含未校對的辨識草稿，點選可看原圖。書籍日期為更新日。')
+  append('small',types.map(t=>t+' '+topic.hits.filter(r=>r.type===t).length+unit()).join('　'))
+  append('p',selectedBook?'以下是符合的筆記段落，點選可回到來源。':'手寫含未校對的辨識草稿，點選可看原圖。書籍日期為更新日。')
   for(const r of [...topic.hits].sort((a,b)=>(b.date||'').localeCompare(a.date||''))){
    const a=append('a','');a.href=r.url;a.target='_blank';a.rel='noopener'
    append('small',[r.type,r.status,r.date].filter(Boolean).join(' · ')+' ↗',a)
-   append('div',r.title.slice(0,65),a)
+   append('div',r.title.slice(0,65)+(r.part?' · 第 '+r.part+' 段':''),a)
    const contextRe=topic.context&&ranking.find(t=>t.name===topic.context)?.re
    const sentence=contextRe&&r.text.split(/[。！？!?]/).find(s=>s.length<=200&&topic.re.test(s)&&contextRe.test(s)&&(!topic.within||literal(topic.within).test(s)))
    const m=topic.re.exec(sentence||r.text)
    if(sentence)m.index+=r.text.indexOf(sentence)
    const end=m.index+m[0].length
+   if(r.part){a.append(r.text.slice(0,m.index));append('mark',m[0],a);a.append(r.text.slice(end));continue}
    a.append((m.index>32?'…':'')+r.text.slice(Math.max(0,m.index-32),m.index))
    append('mark',m[0],a);a.append(r.text.slice(end,end+56)+(r.text.length>end+56?'…':''))
   }
@@ -664,7 +745,7 @@ function select(i){
  brief.hidden=!searching
  if(searching)describe(topic,brief)
  else brief.replaceChildren()
- $('#name').textContent=n?topic.name+' · '+topic.hits.length+' 筆':'最常出現'
+ $('#name').textContent=n?topic.name+' · '+topic.hits.length+unit():'最常出現'
  note.replaceChildren()
  source.textContent=n?'關聯摘要':'統計方式'
  source.onclick=()=>n?openSummary(topic):openList()
@@ -766,7 +847,7 @@ function draw(now){
 function motion(){$('#pause').textContent=paused?'旋轉':'暫停';wake()}
 $('#pause').onclick=()=>{paused=!paused;motion()}
 
-document.onkeydown=e=>{if(e.key==='Escape'&&!modal.open&&e.target!==field)search('')}
+document.onkeydown=e=>{if(e.key==='Escape'&&!bookPicker.open&&!modal.open&&e.target!==field)search('')}
 const observer=new ResizeObserver(layout)
 observer.observe(svg)
 select(initial);motion()

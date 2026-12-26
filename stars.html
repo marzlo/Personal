@@ -33,32 +33,111 @@ footer{display:grid;grid-template-columns:1fr auto;gap:4px;padding:10px 0;min-he
 footer strong{font-size:19px}#note{grid-row:2;grid-column:1/-1;font-size:14px}
 #sky{min-height:510px}
 }
+
+#tools{display:flex;align-items:center;gap:12px;margin:10px 4% 0;flex-wrap:wrap}
+#tools small{flex:1;min-width:150px}
+select{font:15px system-ui;color:inherit;background:#fff9;border:1px solid #acbfb6;border-radius:20px;padding:7px}
+dialog{padding:20px;color:inherit;background:#faf8ef;width:min(560px,94vw);max-height:82svh;border:0;border-radius:16px}
+dialog::backdrop{background:#132f2d66}
+dialog nav{position:sticky;top:-20px;background:#faf8ef;padding:10px 0;justify-content:space-between}
+dialog a,dialog button.rank{display:block;box-sizing:border-box;text-align:left;width:100%;padding:12px 0;border:none;border-bottom:1px solid #d8d8cc;border-radius:0;line-height:1.65;overflow-wrap:anywhere}
+dialog a:hover{background:#fff}
+#source{color:#99442c;margin-left:auto;white-space:nowrap}
+mark{background:#f5d8a6}
+@media(max-width:680px){#tools{gap:6px}#tools small{min-width:100%;order:3}#tools button{margin-left:auto}#sky{min-height:540px}}
 </style>
 <main>
 <header><a href="./index.html">← 拾頁</a><h1>思想星系</h1><nav><button id="pause">暫停</button><button id="reset">全景</button></nav></header>
-<div id="sky"><svg aria-label="情緒、覺察與接納的關聯圖" text-anchor="middle"></svg></div>
-<footer><strong id="name">情緒的能量</strong><div id="note" aria-live="polite"></div><a id="source" href="./reflection.html">觀念拾光 ↗</a></footer>
+<div id="tools"><select aria-label="資料來源" id="filter"></select><small id="legend">正在讀取歷史資料…</small><a href="./emotion-stars.html">情緒小圖 ↗</a><button id="rank">主題排行</button></div>
+<div id="sky"><svg aria-label="依歷史資料出現筆數排列的主題關聯圖" text-anchor="middle"></svg></div>
+<footer><strong id="name">歷史資料</strong><div id="note" aria-live="polite"></div><button id="source">查看資料</button></footer>
 </main>
+<dialog><nav><strong id="heading"></strong><button onclick="this.closest('dialog').close()">關閉</button></nav><div id="list"></div></dialog>
+<script src="./data.js"></script>
+<script src="./article-bodies.js"></script>
+<script src="./quote-bodies.js"></script>
+<script src="./handwritten-data.js"></script>
+<script src="./handwritten-imports.js"></script>
+<script src="./handwritten-sync.js"></script>
+<script src="./star-history.js"></script>
 <script>
 const $=q=>document.querySelector(q), svg=$('svg')
 const colors=[['#ecfff5','#8ac5af','#418c7b'],['#fff4dd','#f0ac87','#c56b50'],['#f1f8ff','#a4bddb','#557aa4']]
-const data=[
- ['情緒',23,38,0,'先不急著分好壞。這股能量來了，我想怎麼用它？'],
- ['恐懼',40,20,0,'我怕的是眼前的事，還是我對它的解讀？'],
- ['感受',24,67,0,'能不能先感受身體的變化，再決定怎麼回應？'],
- ['能量',8,57,0,'同一股緊張，有時想讓我逃開，有時提醒我準備。'],
- ['濾鏡',12,13,0,'換一種解讀，眼前的事會有什麼不同？'],
- ['覺察',77,37,1,'「……以為我的頭腦裡的想法、經驗、記憶、情緒就是我……」'],
- ['靈性逃避',60,17,1,'我以為自己放下了。會不會只是切斷了和恐懼的連結？'],
- ['麻痺',89,13,1,'當我說「沒事」，我還能感受到什麼？'],
- ['信念',92,59,1,'是哪一個信念，讓我習慣用這種方式看事情？'],
- ['自我',75,66,1,'我感到害怕，這能說明我是怎樣的人嗎？'],
- ['接納',50,72,2,'如果我不等於我的情緒，我還能讓它如實存在嗎？'],
- ['停一下',36,88,2,'下一次情緒湧上來，試著先停一個呼吸。'],
- ['回應',65,88,2,'完整感受之後，我想採取什麼行動？'],
- ['放下',50,43,2,'我接納了它，還是感覺不到了？']
-]
-const pairs=[[0,1],[0,2],[0,3],[0,4],[1,6],[1,13],[2,10],[2,11],[3,2],[4,1],[5,6],[5,7],[5,8],[5,9],[6,7],[6,13],[5,13],[9,10],[10,11],[10,12],[10,13],[12,9],[0,13]]
+let sync,legacy
+try{
+ sync=new HandwrittenSync()
+ legacy=JSON.parse(localStorage.getItem('shiyeArticleTags')||'{}').__handwrittenNotes
+}catch{}
+if(!window.DASHBOARD_DATA||!window.ARTICLE_BODIES||!window.QUOTE_BODIES||!window.HANDWRITTEN_IMPORTS||!window.HANDWRITTEN_NOTES){
+ $('#legend').textContent='未能載入完整資料，請連線後重新整理。'
+ throw Error('Missing history')
+}
+const historyData=buildHistory(DASHBOARD_DATA,ARTICLE_BODIES,QUOTE_BODIES,
+ [...HANDWRITTEN_NOTES,...HANDWRITTEN_IMPORTS],id=>sync?.get(id)||legacy?.[id])
+const filter=$('#filter'),modal=$('dialog'),types=['書籍','Podcast','金句','手寫']
+for(const t of ['',...types]){
+ const count=historyData.records.filter(r=>!t||r.type===t).length
+ filter.add(new Option((t||'全部')+' · '+count,t))
+}
+const slots=[[49,46],[22,34],[78,35],[31,72],[68,73],[50,13],[10,68],[91,68],[21,12],[79,11],[49,85],[8,36],[92,35],[35,15]]
+let ranking,visible,links,total,stopGraph=()=>{}
+function overview(extra){
+ stopGraph()
+ svg.replaceChildren()
+ const matches=r=>!filter.value||r.type===filter.value
+ total=historyData.records.filter(matches).length
+ ranking=historyData.topics.map(t=>({...t,hits:t.hits.filter(matches)}))
+  .filter(t=>t.hits.length).sort((a,b)=>b.hits.length-a.hits.length)
+ visible=ranking.slice(0,slots.length)
+ if(extra&&!visible.some(t=>t.name===extra))visible[visible.length-1]=ranking.find(t=>t.name===extra)
+ const data=visible.map((t,i)=>[t.name,...slots[i],t.c])
+ links=visible.map((t,i)=>{
+  const set=new Set(t.hits)
+  return visible.map((v,j)=>{
+   const common=v.hits.filter(r=>set.has(r)).length
+   return {j,common,weight:common/(set.size+v.hits.length-common)}
+  }).filter(v=>v.j!==i&&v.common).sort((a,b)=>b.weight-a.weight)
+ })
+ const pairs=[]
+ links.forEach((row,i)=>row.slice(0,3).forEach(({j})=>{
+  if(!pairs.some(([a,b])=>a===j&&b===i))pairs.push([i,j])
+ }))
+ $('#legend').textContent='球越大，提及的筆數越多。每筆每個主題只計一次。'
+ stopGraph=graph(data,pairs,extra?visible.findIndex(t=>t.name===extra):-1)
+}
+function openList(topic){
+ const list=$('#list')
+ list.replaceChildren()
+ const append=(tag,text,parent=list)=>{
+  const e=document.createElement(tag);e.textContent=text;parent.append(e);return e
+ }
+ $('#heading').textContent=topic?topic.name+' · '+topic.hits.length+' 筆':(filter.value||'全部')+'主題排行'
+ if(!topic){
+  append('p','比對標題與正文中的關鍵字。全景顯示前 14 名，點一列也能探索較少出現的主題。')
+  append('small','綠色代表心理與感受，橙色代表生命與靈性，藍色代表生活與社會。連線依兩個主題共同出現的筆數占兩者聯集的比例，聚焦時最多顯示六個鄰近主題。全景中每個主題選前三條，再合併重複連線。')
+  ranking.forEach((t,i)=>{
+   const b=append('button',(i+1)+'　'+t.name+'　'+t.hits.length+' 筆　›')
+   b.className='rank';b.onclick=()=>{modal.close();overview(t.name)}
+  })
+ }else{
+  append('p','比對用詞　'+topic.words.join('、'))
+  append('small',types.map(t=>t+' '+topic.hits.filter(r=>r.type===t).length).join('　'))
+  append('p','手寫含未校對的辨識草稿，點選可看原圖。書籍日期為更新日。')
+  for(const r of [...topic.hits].sort((a,b)=>(b.date||'').localeCompare(a.date||''))){
+   const a=append('a','');a.href=r.url;a.target='_blank';a.rel='noopener'
+   append('small',[r.type,r.status,r.date].filter(Boolean).join(' · ')+' ↗',a)
+   append('div',r.title.slice(0,65),a)
+   const m=topic.re.exec(r.text),end=m.index+m[0].length
+   a.append((m.index>32?'…':'')+r.text.slice(Math.max(0,m.index-32),m.index))
+   append('mark',m[0],a);a.append(r.text.slice(end,end+56)+(r.text.length>end+56?'…':''))
+  }
+ }
+ modal.showModal();modal.scrollTop=0
+}
+$('#rank').onclick=()=>openList()
+filter.onchange=()=>overview()
+let paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+function graph(data,pairs,initial){
 const make=(tag,attrs={},parent=svg)=>{
  const el=document.createElementNS(svg.namespaceURI,tag)
  for(const key in attrs)el.setAttribute(key,attrs[key])
@@ -72,7 +151,6 @@ colors.forEach((palette,i)=>{
 for(let i=1;i<=125;i++)make('circle',{cx:(i*37.719%100)+'%',cy:(i*i*1.718%100)+'%',r:i%5===0?2:1,fill:'#65867c',opacity:.19})
 const lines=pairs.map(([a,b])=>({a,b,line:make('line',{'stroke-width':1.35}),dot:make('circle',{r:3,fill:'#b05032'})}))
 let active=-1,drag=null,time=0,last=0,frame=0,settle=0
-let paused=matchMedia('(prefers-reduced-motion: reduce)').matches
 const nodes=data.map(([name,x,y,c,idea],i)=>{
  const group=make('g',{role:'button',tabindex:0,'aria-label':name})
  const ring=make('circle',{class:'ring',fill:'none',stroke:colors[c][2]+'75'},group)
@@ -106,28 +184,30 @@ const adjacent=(a,b)=>pairs.some(([i,j])=>i===a&&j===b||j===a&&i===b)
 function select(i){
  active=i
  const n=nodes[i],note=$('#note'),source=$('#source')
- $('#name').textContent=n?.name||'情緒的能量'
- note.textContent=n?.idea||'點一顆球，看看它和誰相連。拖動球體，可以重新安排位置。'
- source.textContent=i===5?'第 72 頁摘錄 ↗':'觀念拾光 ↗'
- source.href=i===5?'https://pickle-trail-279.notion.site/3902665ad10d4774a7caed306ec35e64':'./reflection.html'
+ const topic=visible[i]
+ $('#name').textContent=n?topic.name+' · '+topic.hits.length+' 筆':'最常出現'
+ note.replaceChildren()
+ source.textContent=n?'查看原文':'統計方式'
+ source.onclick=()=>openList(topic)
+ if(n){
+  note.textContent='占這組資料的 '+(topic.hits.length/total*100).toFixed(1)+'%。與下列主題共同出現的筆數'
+ }else note.textContent='點選主題查看原文，或拖動球體調整位置。'
  const row=document.createElement('div');note.append(row)
- if(i===5||i===-1){
-  const info=document.createElement('small')
-  info.textContent=i===5?'2024.07.13　李如心《唯識真義（上冊）》':'從「恐懼」走到「靈性逃避」，再點「覺察」重讀舊摘錄。'
-  row.append(info)
- }else nodes.forEach((v,j)=>{
-  if(!adjacent(i,j))return
-  const btn=document.createElement('button');btn.textContent=v.name;btn.onclick=()=>select(j);row.append(btn)
+ const related=n?links[i].filter(v=>adjacent(i,v.j)).slice(0,4):[0,1,2].map(j=>({j,common:visible[j].hits.length}))
+ related.forEach(({j,common})=>{
+  const btn=document.createElement('button')
+  btn.textContent=visible[j].name+' '+common;btn.onclick=()=>select(j);row.append(btn)
  })
  layout()
 }
 function layout(){
  const w=svg.clientWidth,h=svg.clientHeight,portrait=w<h
- const scale=Math.min(1.25,w/830,h/520),base=Math.max(22,35*scale)
- const near=nodes.filter((_,i)=>adjacent(active,i))
+ const scale=Math.min(1.4,Math.min(w,h)/600,Math.max(w,h)/910),base=Math.max(18,32*scale)
+ const near=active<0?[]:links[active].filter(v=>adjacent(active,v.j)).slice(0,6).map(v=>nodes[v.j])
  nodes.forEach((n,i)=>{
   const center=i===active,k=near.indexOf(n),dim=active!==-1&&!center&&k<0
-  const r=dim?base*.56:center?base*1.65:n.major?base*1.44:base*(n.name.length>3?1.27:1)
+  const ratio=visible[i].hits.length/visible[0].hits.length
+  const r=dim?base*.54:center?base*1.85:Math.max(n.name.length>3?27:21,base*(.48+1.44*ratio))
   n.r=r
   n.tx=w*(portrait?n.y0:n.x0)/100;n.ty=h*(portrait?n.x0:n.y0)/100
   if(center){n.tx=w/2;n.ty=h/2}
@@ -139,7 +219,14 @@ function layout(){
   n.group.style.opacity=dim?.25:1
   n.group.setAttribute('aria-pressed',center)
   n.ball.setAttribute('r',r);n.ring.setAttribute('r',r+(center?8:4))
-  n.label.setAttribute('font-size',Math.min(26,r*(n.name.length>3?.43:.53)))
+  const font=Math.min(24,Math.max(dim?7:n.name.length>3?10:13,r*(n.name.length>3?.4:.5)))
+  n.label.setAttribute('font-size',font)
+  n.label.setAttribute('y',dim?0:-font*.39)
+  n.label.textContent=n.name
+  if(!dim){
+   const count=make('tspan',{x:0,dy:font*1.12,'font-size':font*.75,'font-weight':400},n.label)
+   count.textContent=visible[i].hits.length
+  }
   if(dim)svg.insertBefore(n.group,svg.querySelector('g[role]'))
  })
  if(active>=0)svg.append(nodes[active].group)
@@ -168,8 +255,8 @@ function draw(now){
  })
  nodes.forEach(n=>n.group.setAttribute('transform','translate('+n.x+' '+n.y+')'))
  lines.forEach(({a,b,line,dot},i)=>{
-  const m=nodes[a],n=nodes[b],hot=a===active||b===active
-  line.setAttribute('stroke',hot?'#bc633f':active<0?'#648d8990':'#648d8920')
+  const m=nodes[a],n=nodes[b],hot=(a===active||b===active)&&m.group.style.opacity==='1'&&n.group.style.opacity==='1'
+  line.setAttribute('stroke',hot?'#bc633f':active<0?'#648d8955':'#648d8920')
   line.setAttribute('x1',m.x);line.setAttribute('y1',m.y);line.setAttribute('x2',n.x);line.setAttribute('y2',n.y)
   dot.style.display=hot?'':'none'
   if(hot){let t=paused?.5:(time*.38+i*.16)%1;if(b===active)t=1-t
@@ -181,6 +268,10 @@ function motion(){$('#pause').textContent=paused?'漂浮':'暫停';wake()}
 $('#pause').onclick=()=>{paused=!paused;motion()}
 $('#reset').onclick=()=>select(-1)
 document.onkeydown=e=>{if(e.key==='Escape')select(-1)}
-new ResizeObserver(layout).observe(svg)
-select(-1);motion()
+const observer=new ResizeObserver(layout)
+observer.observe(svg)
+select(initial);motion()
+return ()=>{observer.disconnect();cancelAnimationFrame(frame)}
+}
+overview()
 </script></html>

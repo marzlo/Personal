@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-Hant">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="theme-color" content="#191c3a"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>思想星系｜拾頁</title>
 <style>
@@ -60,26 +60,30 @@ mark{background:#f5d8a6}
 blockquote{margin:9px 0 4px;border-left:2px solid #ba6e50;padding-left:12px}
 #brief button,#list button:not(.rank){display:block;margin-top:10px;background:#315b53;color:white}
 #list{overflow-wrap:anywhere}
-body{background:#050c1a;color:#e0f6ff;color-scheme:dark}
-header,footer{border-color:#204058}
-h1{color:#bdedff;text-shadow:0 0 20px #45b4ff}
-small{color:#9cbcd2}
-button,select,#lookup input,dialog button.rank{color:#ccecff;background:#0e2037;border-color:#34516a}
-button:hover,button:focus-visible,dialog a:hover{background:#193857}
-#lookup button[type=submit],#brief button,#list button:not(.rank){background:#9cedeb;color:#082236}
+body{background:#191c3a;color:#f3efe8;color-scheme:dark}
+header,footer{border-color:#434664}
+h1{color:#f6eae0;text-shadow:0 0 20px #b6a1ca55}
+small{color:#c3c3d8}
+button,select,#lookup input,dialog button.rank{color:#e8e5ef;background:#292c4c;border-color:#595d7d}
+button:hover,button:focus-visible,dialog a:hover{background:#414465}
+#lookup button[type=submit],#brief button,#list button:not(.rank){background:#c6d2c7;color:#1e2534}
 #lookup{flex-wrap:wrap}
 #lookup input{flex-basis:135px}
 #lookup button{padding:9px 12px}
-#pin,#source,#saved .pinned{border-color:#b59254;color:#ffdc91}
-dialog,dialog nav,#brief:not([hidden]){background:#0d1c32;color:#e2f2fc}
-dialog a{border-color:#2b425e}
-blockquote{border-color:#73deda}
-mark{color:#071226}
-#sky{isolation:isolate;background:radial-gradient(ellipse at 33% 54%,#10405882,transparent 55%),radial-gradient(ellipse at 71% 38%,#35265a77,transparent 52%),#050c1a}
-#sky:after{content:"";position:absolute;inset:0;background:linear-gradient(#050c1a,transparent 9%,transparent 91%,#050c1a);pointer-events:none}
+#pin,#source,#saved .pinned{border-color:#c2a782;color:#f4d6aa}
+dialog,dialog nav,#brief:not([hidden]){background:#292b49;color:#f5f0ee}
+dialog a{border-color:#535471}
+blockquote{border-color:#b4bfb8}
+mark{color:#24233d}
+#sky{isolation:isolate;background:radial-gradient(ellipse at 33% 54%,#495c826e,transparent 55%),radial-gradient(ellipse at 71% 38%,#67497852,transparent 52%),#191c3a}
+#sky:after{content:"";position:absolute;inset:0;background:linear-gradient(#191c3a,transparent 9%,transparent 91%,#191c3a);pointer-events:none}
 svg{touch-action:none;cursor:grab;left:4%;width:92%}
 svg:active{cursor:grabbing}
-svg text{fill:#f3fdff;paint-order:stroke;stroke:#06152d99;stroke-width:2;stroke-linejoin:round}
+svg text{fill:#191b33;font-weight:650}
+#lookup input::placeholder{color:#b7b6ca}
+mark{background:#e6cda9}
+dialog::backdrop{background:#101333a8}
+#lookup input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #edcea9;outline-offset:2px}
 g:focus-visible .ring{stroke:white}
 @media(max-width:680px){#lookup button{padding:8px}#lookup input{flex-basis:100px;padding:8px}#sky{min-height:500px}}
 </style>
@@ -102,7 +106,13 @@ g:focus-visible .ring{stroke:white}
 <script src="./star-history.js"></script>
 <script>
 const $=q=>document.querySelector(q), svg=$('svg')
-const colors=[['#edffff','#54f9e0','#086573'],['#fff0ff','#cc91ff','#5f359f'],['#f2fbff','#68baff','#174f9f'],['#fffce8','#ffda85','#945328']]
+// Sage, mauve, mist blue and warm sand. Each sphere uses a highlight, midtone and shadow.
+const colors=[
+ ['#eef0df','#acc5b7','#667f7e'],
+ ['#f5e7e6','#c5afc6','#836d91'],
+ ['#e3e8ed','#a9bdd4','#637799'],
+ ['#fff0d7','#dfbc98','#a37564']
+]
 let sync,legacy
 try{
  sync=new HandwrittenSync()
@@ -292,7 +302,7 @@ function openList(topic){
  $('#heading').textContent=topic?topic.name+' · '+topic.hits.length+' 筆':(filter.value||'全部')+'主題排行'
  if(!topic){
   append('p','比對標題與正文中的關鍵字。全景顯示前 14 名和你加入的詞，點一列也能探索較少出現的主題。')
-  append('small','綠色代表心理與感受，紫色代表生命與靈性，藍色代表生活與社會，金色光環標示自訂詞。連線依兩個主題共同出現的筆數占兩者聯集的比例，聚焦時最多顯示六個鄰近主題。全景中每個主題選前三條，再合併重複連線。')
+  append('small','灰綠代表心理與感受，霧紫代表生命與靈性，灰藍代表生活與社會，金色光環標示自訂詞。連線依兩個主題共同出現的筆數占兩者聯集的比例，聚焦時最多顯示六個鄰近主題。全景中每個主題選前三條，再合併重複連線。')
   ranking.forEach((t,i)=>{
    const b=append('button',(i+1)+'　'+t.name+'　'+t.hits.length+' 筆　›')
    b.className='rank';b.onclick=()=>{modal.close();overview(t.name)}
@@ -328,15 +338,15 @@ const make=(tag,attrs={},parent=svg)=>{
 const defs=make('defs')
 colors.forEach(([light,base,deep],i)=>{
  const g=make('radialGradient',{id:'g'+i,cx:'.5',cy:'.5',r:'.51',fx:'.29',fy:'.19'},defs)
- ;[[0,light],[.09,base],[.42,deep],[.76,'#081329'],[.91,deep],[1,base]].forEach(([offset,color])=>make('stop',{offset,'stop-color':color},g))
+ ;[[0,light],[.49,base],[.69,base],[.94,deep],[1,base]].forEach(([offset,color])=>make('stop',{offset,'stop-color':color},g))
  const glow=make('radialGradient',{id:'halo'+i},defs)
- ;[[0,.55],[.58,.23],[1,0]].forEach(([offset,alpha])=>make('stop',{offset,'stop-color':base,'stop-opacity':alpha},glow))
+ ;[[0,.24],[.58,.12],[1,0]].forEach(([offset,alpha])=>make('stop',{offset,'stop-color':base,'stop-opacity':alpha},glow))
 })
-for(let i=1;i<=450;i++)make('circle',{cx:(i*37.719%100)+'%',cy:(i*i*1.718%100)+'%',r:i%17===0?1.3:.65,fill:'#b4ddff',opacity:.12+i%7*.09,'pointer-events':'none'})
+for(let i=1;i<=450;i++)make('circle',{cx:(i*37.719%100)+'%',cy:(i*i*1.718%100)+'%',r:i%17===0?1.3:.65,fill:'#f0e7dc',opacity:.12+i%7*.09,'pointer-events':'none'})
 for(const angle of [-24,17,58]){
- make('ellipse',{cx:'50%',cy:'50%',rx:'41%',ry:'22%',stroke:'#83d5ff20','stroke-dasharray':'3 7',fill:'none',style:'transform-origin:center;transform:rotate('+angle+'deg)','pointer-events':'none'})
+ make('ellipse',{cx:'50%',cy:'50%',rx:'41%',ry:'22%',stroke:'#bdbad324','stroke-dasharray':'3 7',fill:'none',style:'transform-origin:center;transform:rotate('+angle+'deg)','pointer-events':'none'})
 }
-const lines=pairs.map(([a,b])=>({a,b,line:make('line',{'stroke-width':1.1}),dot:make('circle',{r:2.1,fill:'#b4ffff'})}))
+const lines=pairs.map(([a,b])=>({a,b,line:make('line',{'stroke-width':1.1}),dot:make('circle',{r:2.1,fill:'#f8e3c5'})}))
 let yaw=0,pitch=0,orbit=null
 svg.onpointerdown=e=>{
  if(e.target.closest('g[role]')||e.button!==0||drag||orbit)return
@@ -354,9 +364,9 @@ let active=-1,drag=null,time=0,last=0,frame=0,settle=0
 const nodes=data.map(([name,x,y,c,idea],i)=>{
  const group=make('g',{role:'button',tabindex:0,'aria-label':name})
  const halo=make('circle',{fill:'url(#halo'+c+')','pointer-events':'none'},group)
- const ring=make('circle',{class:'ring',fill:'none',stroke:pinned.includes(name)?'#ffdc86':colors[c][1]+'85','stroke-width':pinned.includes(name)?2:1},group)
+ const ring=make('circle',{class:'ring',fill:'none',stroke:pinned.includes(name)?'#f2ce96':colors[c][1]+'69','stroke-width':pinned.includes(name)?2:1},group)
  const ball=make('circle',{fill:'url(#g'+c+')'},group)
- const orbitRing=make('ellipse',{fill:'none',stroke:colors[c][1],opacity:.56,transform:'rotate(-24)','stroke-dasharray':'12 3 2 3','pointer-events':'none'},group)
+ const orbitRing=make('ellipse',{fill:'none',stroke:colors[c][0],opacity:.4,transform:'rotate(-24)','stroke-dasharray':'12 3 2 3','pointer-events':'none'},group)
  const label=make('text',{fill:'#172f32',dy:'.36em'},group)
  label.textContent=name
  group.onpointerdown=e=>{
@@ -487,7 +497,7 @@ function draw(now){
  nodes.forEach(n=>n.group.setAttribute('transform','translate('+n.x+' '+n.y+') scale('+n.r/n.radius+')'))
  lines.forEach(({a,b,line,dot},i)=>{
   const m=nodes[a],n=nodes[b],hot=(a===active||b===active)&&m.group.style.opacity==='1'&&n.group.style.opacity==='1'
-  line.setAttribute('stroke',hot?'#73f5ff':active<0?'#76caff58':'#76caff23')
+  line.setAttribute('stroke',hot?'#e5cfb0':active<0?'#c1c5df69':'#b3adcc30')
   line.setAttribute('x1',m.x);line.setAttribute('y1',m.y);line.setAttribute('x2',n.x);line.setAttribute('y2',n.y)
   const lit=hot||active<0&&i%4===0;dot.style.display=lit?'':'none'
   if(lit){let t=paused?.5:(time*.38+i*.16)%1;if(b===active)t=1-t

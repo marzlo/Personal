@@ -4,13 +4,31 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#faf7ef;color:#243f3c;font:17px/1.8 'Songti TC','Noto Serif CJK TC',serif}main{max-width:1220px;margin:auto;padding:0 5%;min-height:100svh;display:flex;flex-direction:column}header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:14px}header,footer{padding:22px 0;border-bottom:1px solid #cccbbf}footer{border-top:1px solid #cccbbf;border-bottom:none}a,button{color:inherit;text-decoration:none;cursor:pointer}button,textarea,select{font:inherit;background:transparent;border:1px solid #bcc5ba;border-radius:24px;padding:5px 15px}button:hover{background:#eee8d9}button:disabled{opacity:.3;cursor:default}small,header,footer{font:14px/1.7 system-ui;letter-spacing:.08em}article{flex:1;display:grid;grid-template-columns:44% 56%;align-items:center;padding:5% 0}h1{font-weight:500;font-size:clamp(32px,4vw,56px);line-height:1.5;letter-spacing:.04em;margin:24px 0}em{font:22px/1.8 'Kaiti TC',KaiTi,'DFKai-SB',serif;color:#a34432;display:inline-block;transform:rotate(-2deg);border-bottom:1px solid #c9856b}svg{width:100%;display:block}dialog{margin:0 0 0 auto;width:min(460px,100%);height:100dvh;max-height:none;max-width:none;border:none;background:#faf7ef;color:inherit;padding:30px}dialog::backdrop{background:#13312c55}dialog a{color:#994732;text-decoration:underline}textarea{width:100%;padding:12px;border-radius:8px;display:block;margin:15px 0}select,textarea{color:inherit}#history p{white-space:pre-wrap;overflow-wrap:anywhere;border-left:2px solid #b26142;padding-left:14px}#art{pointer-events:none}#open{color:#9a4331;border-color:#ce9d88}h2{font-weight:500}#status{color:#994732}
 @media(max-width:750px){article{grid-template-columns:1fr;align-content:center}#art{max-width:460px;margin:auto}header,footer{padding:16px 0;font-size:12px}nav{gap:6px}button{padding:6px 11px}h1{font-size:29px;margin:12px 0}em{font-size:18px}small{font-size:12px}}
+#entry{border:0;border-radius:0;padding:4px 0;cursor:pointer;letter-spacing:inherit}
+#meaning{white-space:pre-line}
+@media(max-width:380px){header,footer{gap:4px}footer button{padding:6px 8px}}
+@media(max-width:750px) and (max-height:730px){
+ body.solitude article{padding:8px 0}
+ body.solitude #meaning{font-size:16px;line-height:1.65;margin:12px 0}
+ body.solitude #art{width:100%;max-width:34svh}
+ body.solitude h1{font-size:26px;margin:6px 0}
+ body.solitude header,body.solitude footer{padding:10px 0}
+}
 </style>
 <main>
-<header><a href="https://marzlo.github.io/Personal/">← 拾頁</a><span>情緒的能量</span><a href="./stars.html">思想星系 ↗</a></header>
+<header><a href="https://marzlo.github.io/Personal/">← 拾頁</a><select id="entry" aria-label="切換觀念拾光篇章"><option value="solitude">獨處的節奏</option><option value="emotion">情緒的能量</option></select><a href="./stars.html">思想星系 ↗</a></header>
 <article><section aria-live="polite"><small id="label"></small><h1></h1><em></em><p id="meaning" hidden>讓當下的感受、過去的經驗和此刻的需要放在一起，我就有機會看見，除了逃開或反擊，還能怎麼做。</p></section><div id="art" aria-hidden="true"></div></article>
 <footer><button id="open">與過去對話 ↗</button><nav><button id="prev" aria-label="上一頁">←</button><span id="num"></span><button id="next" aria-label="下一頁">→</button></nav></footer>
 </main>
 <dialog><nav><strong>與過去對話</strong><button id="close">關閉</button></nav>
+<section id="film" hidden>
+<h2>看完影片，我寫下的話</h2>
+<a href="https://youtu.be/_Eo9ORY8VHw?si=MuOGPRhxhdX2fXyK" target="_blank" rel="noopener">回看叔本華的影片 ↗</a>
+<p>「不要為了無聊找事做，也不要為獨處而刻意安靜」</p>
+<h2>再讀過去的筆記</h2>
+<a href="https://pickle-trail-279.notion.site/4151c7f3357e80ae8dc4ec8ef3b9470d" target="_blank" rel="noopener">生命的自發性與內在秩序 ↗</a>
+<p>「生命的自發性並不是毫無章法的活動，而是在自由展現活力的同時，也蘊含著深刻的內在秩序。」</p>
+</section>
 <section id="previous"><h2>那時讀到的話</h2><small>2024.07.13　李如心《唯識真義（上冊）》</small>
 <p>「……以為我的頭腦裡的想法、經驗、記憶、情緒就是我……」</p>
 <a href="https://pickle-trail-279.notion.site/3902665ad10d4774a7caed306ec35e64" target="_blank" rel="noopener">回看第 72 頁摘錄 ↗</a>
@@ -37,7 +55,49 @@ const path=(d,c=ink,w=2)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width
 const word=(x,y,t)=>`<text x="${x}" y="${y}" fill="#244541" font-size="24" text-anchor="middle">${t}</text>`
 const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
 const lake=circle(395,126,59)+repeat(3,i=>`<path fill="${['#c4d1c3','#82a69a','#3a6965'][i]}" d="M12 ${185+i*25} Q125 ${55+i*48} 245 ${183+i*29} T490 ${166+i*33} L590 ${125+i*47} V287 H12Z"/>`)+repeat(19,i=>path(`M${12+i*10} ${288+i*7} q90 -4 178 0 t${398-i*19} 0`,'#9db8ae',2)+path(`M${360+i*1.6+6*Math.sin(i)} ${289+i*6} h${70-i*3}`,'#db9272',3))
-const pages=[
+const solitude=new URLSearchParams(location.search).get('entry')==='solitude'
+document.body.classList.toggle('solitude',solitude)
+const entry=$('#entry')
+entry.value=solitude?'solitude':'emotion'
+entry.onchange=()=>location.assign(entry.value==='solitude'?'./reflection.html?entry=solitude':'./reflection.html')
+window.addEventListener('pageshow',()=>{entry.value=solitude?'solitude':'emotion'})
+document.title=entry.selectedOptions[0].textContent+'｜拾頁・觀念拾光'
+
+const tide=circle(197,146,54)+repeat(3,j=>
+ `<path d="M14 ${230+j*24} Q130 ${145+j*40} 285 ${220+j*22} T586 ${124+j*65} V300 H14Z" fill="${['#c4d1c3','#82a69a','#3a6965'][j]}"/>`)+
+ repeat(14,j=>path(`M${18+j*12} ${306+j*7} h${562-j*24}`,'#9db8ae')+path(`M${156+j*3} ${306+j*7} h${82-j*6}`,'#db9272',3))
+const pendulum=path('M108 224 A222 222 0 0 0 492 224','#9db8ae',3)+
+ repeat(7,j=>{
+   const angle=(j-3)*Math.PI/9,x=300+222*Math.sin(angle),y=113+222*Math.cos(angle)
+   return path(`M300 113 L${x} ${y}`,j===4?ink:'#c4d1c3')+circle(x,y,16,j===4?red:'#82a69a')
+ })+circle(300,113,7,ink)+word(108,181,'痛苦')+word(492,181,'無聊')
+const book=repeat(6,j=>path(`M59 ${130+j*21} Q170 ${84+j*21} 300 ${174+j*21} Q430 ${84+j*21} 541 ${130+j*21}`,j===5?ink:'#82a69a',j===5?6:2))+
+ path('M300 174 V279')+path('M424 121 v109 l14 -14 14 10 V116 Z',red,3)
+const rhythm=repeat(11,j=>path(`M20 ${105+j*23} C160 ${315-j*18} 194 ${65+j*30} 304 220 S485 ${405-j*28} 580 ${142+j*16}`,j===5?red:'#82a69a',j===5?5:2))
+const solitudePages=[
+ ['觀影拾記　／　叔本華','獨處的節奏','如果不怕無聊，我想做什麼？',tide,
+  '上一次有一整個下午空下來，我的第一個念頭是什麼？'],
+ ['叔本華　／　慾望','鐘擺的兩端','得不到時痛苦，得到了又無聊。',pendulum,
+  '最近有哪件事，我期待了很久，等到如願以後，心思又立刻轉到下一件事上？',
+  '聽到有人稱叔本華為「法蘭克福的佛陀」，我想，或許是看上了他清心寡慾的那一面吧。慾望牽著人從痛苦擺向無聊，又擺回來。我對無聊那一頭，特別有感。'],
+ ['日常　／　無聊','一個空下來的週末','我怎麼又在東找西找了？',
+  repeat(12,j=>circle(120+j%4*120,100+Math.floor(j/4)*120,30,j===6?'#faf7ef':'#c4d1c3'))+
+  path('M120 100 H480 Q552 160 480 220 H120 Q48 280 120 340 H480',ink,3)+circle(360,220,14),
+  '如果今天不急著把空檔填滿，有什麼念頭會慢慢浮出來？',
+  '好不容易有了自己的時間，我卻忙著找事做。找了半天才發現，做什麼好像都可以，只要別讓自己無聊就好。'],
+ ['練習　／　獨處','把自己找回來','有時候，讀幾頁書就夠了。',book,
+  '最近有哪一件小事，做完以後，讓我更篤定接下來想往哪裡走？',
+  '推掉一場勉強自己去的聚會，週末安靜看書，為自己做點小事。比起到處找事做，這樣靜一靜，我反而比較能釐清想法，對做事的方向也更篤定。'],
+ ['反思　／　自由','讀到一半，<br>忽然想找人聊聊','那就把書先擱著吧。',
+  circle(215,185,125,'#c4d1c3')+circle(385,255,125,'#82a69acc')+
+  path('M145 185 Q180 140 215 185 T285 185 M315 255 Q350 210 385 255 T455 255',ink,4)+circle(300,220,14),
+  '我想找人說話的時候，是怕一個人無聊，還是心裡真的有話想跟那個人分享？',
+  '如果讀到一句很有意思的話，想起一個人，很想聽聽他怎麼想，我又何必為了獨處，硬要自己安靜下去？'],
+ ['留給未來的我　／　校準','與周遭共舞','此刻，我的步調是什麼？',rhythm,
+  '今天的我，想再靜一會兒，還是已經有了想去做的事、想去見的人？',
+  '不要為了無聊找事做，也不要為了獨處而刻意安靜。\n\n我想，這都是為了校準。跟自己內在的活力校準，找到與周遭共舞的節奏。']
+]
+const pages=solitude?solitudePages:[
 ['手寫拾記　／　感受','情緒的能量','這股力量來了，我怎麼用它？',lake,'當我說「我很害怕」，我把自己看成了什麼樣的人？'],
 ['解讀　／　濾鏡','同一股情緒，<br>我怎麼看它？','先別急著分好壞。',circle(195,216,140,'#e4d4ba')+circle(405,216,140,'#82aaa599')+circle(300,216,20)+word(140,225,'負面')+word(460,225,'正面')+word(300,400,'原來的感受'),'先放下「我太膽小了」這句評語，我還感覺到什麼？'],
 ['辨認　／　靈性逃避','我說放下了，<br>還感覺得到嗎？','有時候，我只是切斷了連結。',word(88,220,'恐懼')+path('M130 211 Q190 211 240 110 H286 M326 110 H438')+path('M130 211 Q190 211 240 315 C280 362 307 263 350 315 T438 315',red,3)+word(502,119,'麻痺')+word(502,324,'感受')+word(307,73,'切斷')+word(307,394,'保持連結'),'「我不等於恐懼」和「我不想再感到恐懼」，對我來說差在哪裡？'],
@@ -52,17 +112,19 @@ const pages=[
 ['留給未來的我','下一次平靜下來，<br>我想問自己……','我接納了它，還是感覺不到了？',repeat(7,i=>`<ellipse cx="300" cy="260" rx="${35+i*39}" ry="${9+i*12}" fill="none" stroke="#7d9e94" stroke-width="2" opacity="${1-i*.11}"/>`)+circle(300,159,17),'哪一次經驗，讓我開始分得清接納和麻痺？']]
 let i=0,start
 // Keep the original five storage keys when inserting the new fourth page.
-const ids=['0','1','2','order','3','4']
-const dialog=$('dialog'),key=()=> 'shiye.reflection.emotion.v1.'+ids[i]
+const ids=solitude?['cover','pendulum','weekend','book','conversation','rhythm']:['0','1','2','order','3','4']
+const dialog=$('dialog'),key=()=> 'shiye.reflection.'+(solitude?'solitude':'emotion')+'.v1.'+ids[i]
 function draw(n){
  i=Math.max(0,Math.min(pages.length-1,n))
- const [a,b,c,d,e]=pages[i]
+ const [a,b,c,d,e,body]=pages[i]
  $('#label').textContent=a;$('h1').innerHTML=b;$('em').textContent=c
  $('#art').innerHTML='<svg viewBox="0 0 600 440">'+d+'</svg>'
  $('#num').textContent='0'+(i+1)+' / '+String(pages.length).padStart(2,'0');$('#prev').disabled=!i;$('#next').disabled=i===pages.length-1
- $('#meaning').hidden=ids[i]!=='order'
+ if(solitude)$('#meaning').textContent=body||''
+ $('#meaning').hidden=solitude?!body:ids[i]!=='order'
+ $('#film').hidden=!solitude
  $('#orderNotes').hidden=!['order','3'].includes(ids[i])
- $('#previous').hidden=ids[i]==='order'
+ $('#previous').hidden=solitude||ids[i]==='order'
  $('#prompt').textContent=e
 }
 function read(){return JSON.parse(localStorage.getItem(key())||'[]')}
@@ -83,7 +145,7 @@ const drafts={}
 dialog.onclose=()=>{drafts[i]=[$('textarea').value,$('select').value];$('#status').textContent=''}
 $('#open').addEventListener('click',()=>{[$('textarea').value,$('select').value]=drafts[i]||['','呼應']})
 $('#prev').onclick=()=>draw(i-1);$('#next').onclick=()=>draw(i+1)
-document.onkeydown=e=>{if(!dialog.open&&['ArrowLeft','ArrowRight'].includes(e.key))draw(i+(e.key==='ArrowLeft'?-1:1))}
+document.onkeydown=e=>{if(!dialog.open&&e.target!==entry&&['ArrowLeft','ArrowRight'].includes(e.key))draw(i+(e.key==='ArrowLeft'?-1:1))}
 $('article').ontouchstart=e=>start=e.touches[0].clientX
 $('article').ontouchend=e=>{const dx=start-e.changedTouches[0].clientX;if(Math.abs(dx)>55)draw(i+Math.sign(dx))}
 draw(location.hash==="#order"?ids.indexOf("order"):0)

@@ -48,6 +48,28 @@
 </style><link rel="stylesheet" href="./tablet-reading.css">
 <link rel="stylesheet" href="./ambience.css?v=7">
 <link rel="stylesheet" href="./home-atom.css?v=2">
+<style>
+@media (min-width:1025px), (min-width:621px) and (orientation:landscape) {
+  .sidebar {
+    overflow-y:auto;
+    height:100dvh;
+    /* Leave room for the fixed offline status below the last link. */
+    padding-bottom:calc(66px + env(safe-area-inset-bottom));
+    scroll-padding-bottom:calc(66px + env(safe-area-inset-bottom));
+    scrollbar-width:thin;
+    scrollbar-color:#b6c5b7 transparent;
+  }
+}
+.home-intro{display:grid;grid-template-columns:1fr minmax(275px,38%);gap:24px;align-items:center}
+.home-film{margin:0;min-width:0}
+.home-film video{display:block;width:100%;height:auto;border-radius:14px;background:#241911}
+.home-film figcaption{display:flex;justify-content:space-between;gap:10px;margin-top:7px;color:var(--green);font-size:13px}
+.home-film time{font-variant-numeric:tabular-nums}
+@media(max-width:935px){
+  .home-intro{grid-template-columns:1fr;gap:18px}
+  .home-film{width:min(100%,520px);justify-self:center}
+}
+</style>
 <link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#315c43"></head>
 <body><div class="ambience-backdrop" aria-hidden="true"></div><div class="ambient-controls"><button class="ambient-toggle" type="button">暫停動態</button></div><div class="shell">
 <aside class="sidebar"><div class="site-heading"><div class="brand"><img class="brandmark" src="./icons/home/apple-touch-icon.png" width="33" height="33" alt="拾頁書本圖示">拾頁</div><div class="home-atom"><button type="button" class="home-atom-toggle" aria-label="暫停原子動畫" aria-pressed="false" title="點一下暫停動畫"><svg class="home-atom-svg" viewBox="0 0 720 600" role="img" aria-labelledby="homeAtomTitle homeAtomDescription">
@@ -63,7 +85,16 @@
 <main class="main" id="home"><div class="scene-opening" aria-hidden="true"></div>
 <div class="sync-topbar"><a class="primary sync-button" target="_blank" rel="noreferrer" href="https://github.com/marzlo/Personal/actions/workflows/sync-notion.yml" title="驗證 GitHub 帳號後直接啟動 Notion 同步">↻ 更新資料</a><div class="sync-progress-panel" aria-label="Notion 資料同步狀態"><div class="sync-progress-status"><span id="syncStatusLabel" aria-live="polite">正在讀取同步狀態…</span><span id="syncStatusPercent"></span></div><div class="sync-progress-track" role="progressbar" aria-label="同步進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="sync-progress-fill" id="syncProgressFill"></div></div><div class="sync-progress-hint">按下更新後，驗證 GitHub 帳號即可直接啟動同步。</div></div></div>
 <div class="topline"><span class="eyebrow">PERSONAL KNOWLEDGE DASHBOARD</span><span class="date" id="todayDate"></span></div>
-<h1>閱讀，然後讓想法<br>繼續生長。</h1><p class="intro">你的閱讀、聆聽與觀念收藏，在這裡慢慢連成一張地圖。</p>
+<div class="home-intro">
+  <div><h1>閱讀，然後讓想法<br>繼續生長。</h1><p class="intro">你的閱讀、聆聽與觀念收藏，在這裡慢慢連成一張地圖。</p></div>
+  <figure class="home-film">
+    <video controls playsinline preload="none" width="848" height="480" aria-labelledby="filmTitle"
+           poster="./assets/films/flower.webp" src="./assets/films/flower-zh-TW.mp4">
+      <a href="./assets/films/flower-zh-TW.mp4">觀看影片</a>
+    </video>
+    <figcaption><span id="filmTitle">花有自己的時間</span><time datetime="PT15S">0:15</time></figcaption>
+  </figure>
+</div>
 <div class="hero"><div class="hero-copy"><div class="hero-kicker">你的閱讀空間</div><div class="hero-title">今天，從一個好奇的問題開始。</div><div class="hero-note">在最新文章裡找靈感，或回到觀念筆記繼續整理。</div></div><div class="stats"><div class="stat"><strong id="bookCount">151</strong><span>書籍</span></div><div class="stat"><strong id="podcastCount">108</strong><span>Podcast</span></div><div class="stat"><strong id="quoteCount">148</strong><span>金句索引</span></div><div class="stat"><strong id="ideaCount">3</strong><span>整理中的觀念</span></div></div></div>
 <section class="featured-quote" id="featuredQuote" aria-label="本次同步選出的摘句" hidden><span class="featured-quote-label">本次更新摘句</span><blockquote id="featuredQuoteText"></blockquote><div class="featured-quote-meta"><span>來源：<a id="featuredQuoteSource" target="_blank" rel="noreferrer"></a></span><a id="featuredQuoteNotion" target="_blank" rel="noreferrer">查看 Notion 摘錄 ↗</a></div></section><section class="section latest-podcast" id="latestPodcast"><div class="section-head"><div><h2>最新 Podcast</h2><p class="section-desc">含音訊檔的 Podcast 與含音訊檔的書籍，依最後編輯時間排列，顯示最新四筆。</p></div></div><div class="podcast-cards" id="podcastCards"></div></section><section class="section recommended-articles" id="recommendedArticles"><div class="section-head"><div><h2>推薦文章</h2><p class="section-desc">Notion 中標記 Important 的 Podcast，依最後編輯時間排列。</p></div><span class="hint" id="recommendedCount"></span></div><div class="podcast-cards" id="recommendedCards"></div></section><div class="content-workspace">
 <section class="section article-workspace" id="recent"><div class="section-head"><div><h2>文章</h2><p class="section-desc">Podcast 與含音訊檔的書籍，依最後編輯時間排列。</p></div><a class="link" target="_blank" href="https://pickle-trail-279.notion.site/Reading-List-dc924c1fae2142c79b9df44116da6e25">Reading List ↗</a></div><a href="./podcast.html" class="indicator-entry">Podcast 聽讀筆記 ↗</a><a href="./guitar-practice/" class="indicator-entry">吉他練習 · 指間 ↗</a><a href="./handwritten.html" class="indicator-entry">手寫拾記 ↗</a><div class="article-filters" id="articleFilters" aria-label="文章類型"></div><div class="article-filters" id="articleTagFilters" aria-label="標籤篩選"></div><div class="article-search-tools"><input id="articleSearch" type="search" placeholder="搜尋標題、作者、標籤或正文" aria-label="搜尋文章"><button class="article-filter" id="addArticleSearchTag" type="button">＋ 新增搜尋標籤</button></div><form id="articleSearchTagForm" hidden><label for="articleSearchTagName">搜尋標籤關鍵字</label><input id="articleSearchTagName" maxlength="60" required placeholder="例如：信念、動中定"><button type="submit" class="primary">新增</button><button id="cancelArticleSearchTag" type="button">取消</button></form><div class="article-feed" id="recentCards"></div><div class="article-more-wrap"><button class="article-more" id="showMoreArticles" type="button" hidden>顯示更多文章</button></div></section>

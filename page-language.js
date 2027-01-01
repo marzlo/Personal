@@ -1,5 +1,6 @@
 (() => {
   const words = {
+    '花有自己的時間':'Flowers bloom in their own time', '觀看影片':'Watch video',
     '拾頁':'Shiye', '工作桌':'Workspace', '總覽':'Overview', '最新 Podcast':'Latest podcasts', '推薦文章':'Recommended reads', '文章':'Articles', '觀念整理':'Reflections', '系列深讀':'Deep reading', 'Podcast 與主題':'Podcasts & topics',
     '閱讀，然後讓想法':'Read. Reflect.', '繼續生長。':'Let your ideas grow.', '你的閱讀、聆聽與觀念收藏，在這裡慢慢連成一張地圖。':'Connect what you read, hear, and think into a map of your own.',
     '你的閱讀空間':'Your reading space', '今天，從一個好奇的問題開始。':'Start today with a question that sparks your curiosity.', '在最新文章裡找靈感，或回到觀念筆記繼續整理。':'Find inspiration in a new article, or revisit your reflections.', '把讀過的東西，慢慢活成自己的。':'Make what you read part of how you live.',
